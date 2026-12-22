@@ -1,10 +1,18 @@
 import { useState } from 'react';
 import {
+  BarChart3,
+  CheckCircle2,
   ClipboardList,
+  Cloud,
   Database,
   Edit3,
   FilePlus2,
+  FileSpreadsheet,
+  HeartPulse,
   Home,
+  Layers,
+  LayoutTemplate,
+  ListChecks,
   Plus,
   Save,
   Search,
@@ -14,15 +22,21 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import type { User } from 'firebase/auth';
 import type {
   AppState,
   AuditActionType,
+  BuiltinMenuConfig,
+  BuiltinMenuKey,
   ClusterKey,
   ClusterMetrics,
+  CustomFeatureValue,
   HariBukaReport,
   KaderMember,
   KaderTingkatan,
   KunjunganRumahReport,
+  LoginPageConfig,
+  PhsFamilyRecord,
   PmtStatus,
   Posyandu,
   PosyanduStrata,
@@ -31,22 +45,81 @@ import type {
 } from '../types/posyandu';
 import type { KaderFormInput, PosyanduFormInput } from '../utils/adminAuditLogic';
 import { getNextKaderNumber, getNextPosyanduNumber } from '../utils/adminAuditLogic';
+import type { PublicAnnouncementInput } from '../utils/loginConfigLogic';
+import type { UploadProgress } from '../utils/firebaseSync';
+import { DocumentationPhotoInput } from './DocumentationPhotoInput';
+import type {
+  AccountFormInput,
+  CustomFeatureInput,
+  MasterOptionCategory,
+} from '../utils/adminFeatureLogic';
 import {
   CLUSTER_KEYS,
   CLUSTER_META,
   PMT_OPTIONS,
-  SUMBER_DANA_OPTIONS,
-  TINDAK_LANJUT_OPTIONS,
-  TOPIK_PENYULUHAN_OPTIONS,
+  computeAdminSummary,
   computeReportIlpCoverage,
   formatBulanLabel,
   getInitialSasaranForPosyandu,
   sumClusterMetrics,
 } from '../utils/posyanduLogic';
+import { AdminFeatureManager } from './AdminFeatureManager';
+import type { AutoSyncStatus } from './AdminFirebaseSyncPanel';
+import { AdminFirebaseSyncPanel } from './AdminFirebaseSyncPanel';
+import { AdminLoginDisplayEditor } from './AdminLoginDisplayEditor';
+import { AdminMasterOptionsPanel } from './AdminMasterOptionsPanel';
+import { AdminMicrositePanel } from './AdminMicrositePanel';
+import { AdminRingkasanPanel } from './AdminRingkasanPanel';
+import { AdminVerifyPanel } from './AdminVerifyPanel';
+import { CustomFeatureView } from './CustomFeatureView';
+import { PhsManagerView } from './PhsManagerView';
 import { StatusBadge } from './StatusBadge';
+
+export type AuditSection =
+  | 'posyandu'
+  | 'kader'
+  | 'laporan'
+  | 'kunjungan'
+  | 'ringkasan'
+  | 'verifikasi'
+  | 'phs'
+  | 'microsite'
+  | `feature:${string}`
+  | 'fitur'
+  | 'master'
+  | 'tampilan_awal'
+  | 'firebase'
+  | 'pengaturan';
 
 interface AdminAuditPanelProps {
   appState: AppState;
+  currentUsername: string;
+  initialSection?: AuditSection;
+  onVerifyReport: (
+    reportId: string,
+    status: ReportStatus,
+    catatanAdmin: string
+  ) => void;
+  onUpsertPhsRecord: (
+    record: PhsFamilyRecord,
+    mode: 'create' | 'edit'
+  ) => { ok: boolean; error?: string };
+  onDeletePhsRecord: (recordId: string) => { ok: boolean; error?: string };
+  onUpsertFeatureRecord: (
+    featureId: string,
+    record: {
+      id?: string;
+      posyanduId?: string;
+      values: Record<string, CustomFeatureValue>;
+      fotoDataUrl?: string;
+      fotoLabel?: string;
+    },
+    mode: 'create' | 'edit'
+  ) => { ok: boolean; error?: string };
+  onDeleteFeatureRecord: (
+    featureId: string,
+    recordId: string
+  ) => { ok: boolean; error?: string };
   onAddPosyandu: (input: PosyanduFormInput) => { ok: boolean; error?: string };
   onUpdatePosyandu: (
     id: string,
@@ -75,9 +148,66 @@ interface AdminAuditPanelProps {
     error?: string;
   };
   onClearAuditLogs: () => void;
+  onAddMasterOption: (
+    category: MasterOptionCategory,
+    label: string
+  ) => { ok: boolean; error?: string };
+  onUpdateMasterOption: (
+    category: MasterOptionCategory,
+    oldLabel: string,
+    newLabel: string
+  ) => { ok: boolean; error?: string };
+  onDeleteMasterOption: (
+    category: MasterOptionCategory,
+    label: string
+  ) => { ok: boolean; error?: string };
+  onUpdateBuiltinMenu: (
+    key: BuiltinMenuKey,
+    updates: Partial<Pick<BuiltinMenuConfig, 'label' | 'visible'>>
+  ) => { ok: boolean; error?: string };
+  onReorderBuiltinMenu: (key: BuiltinMenuKey, direction: 'up' | 'down') => void;
+  onAddCustomFeature: (
+    input: CustomFeatureInput
+  ) => { ok: boolean; error?: string };
+  onUpdateCustomFeature: (
+    featureId: string,
+    input: CustomFeatureInput
+  ) => { ok: boolean; error?: string };
+  onDeleteCustomFeature: (featureId: string) => { ok: boolean; error?: string };
+  onAddAccount: (
+    input: AccountFormInput
+  ) => Promise<{ ok: boolean; error?: string }>;
+  onUpdateAccount: (
+    accountId: string,
+    input: AccountFormInput
+  ) => Promise<{ ok: boolean; error?: string }>;
+  onDeleteAccount: (accountId: string) => { ok: boolean; error?: string };
+  onUpdateLoginPageConfig: (config: LoginPageConfig) => {
+    ok: boolean;
+    error?: string;
+  };
+  onResetLoginPageConfig: () => void;
+  onUpsertAnnouncement: (
+    input: PublicAnnouncementInput,
+    mode: 'create' | 'edit'
+  ) => { ok: boolean; error?: string };
+  onToggleAnnouncement: (id: string) => { ok: boolean; error?: string };
+  onDeleteAnnouncement: (id: string) => { ok: boolean; error?: string };
+  firebaseUser: User | null;
+  firebaseAuthReady: boolean;
+  isFirebaseSyncing: boolean;
+  firebaseSyncProgress: UploadProgress | null;
+  firebaseLastSyncedAt: string | null;
+  firebaseCloudError: string;
+  autoSyncEnabled: boolean;
+  autoSyncStatus: AutoSyncStatus;
+  autoSyncLastCount: number;
+  onToggleAutoSync: (enabled: boolean) => void;
+  onGoogleSignIn: () => Promise<void>;
+  onGoogleSignOut: () => Promise<void>;
+  onPushAllToFirebase: () => Promise<void>;
+  onPullFromFirebase: () => Promise<void>;
 }
-
-type AuditSection = 'posyandu' | 'kader' | 'laporan' | 'kunjungan' | 'pengaturan';
 
 interface ConfirmDeleteState {
   entity: 'Posyandu' | 'Kader' | 'Laporan Hari Buka' | 'Kunjungan Rumah' | 'Draft';
@@ -125,11 +255,11 @@ function createEmptyPosyanduInput(
     jumlahKaderTerdaftar: 5,
     namaKetuaKader: '',
     defaultSasaran: {
-      bayi_balita: 35,
-      ibu_hamil: 7,
-      remaja: 25,
-      usia_produktif: 50,
-      lansia: 28,
+      bayi_balita: 0,
+      ibu_hamil: 0,
+      remaja: 0,
+      usia_produktif: 0,
+      lansia: 0,
     },
   };
 }
@@ -202,6 +332,13 @@ function createEmptyVisitDraft(appState: AppState): KunjunganRumahReport {
 
 export function AdminAuditPanel({
   appState,
+  currentUsername,
+  initialSection = 'posyandu',
+  onVerifyReport,
+  onUpsertPhsRecord,
+  onDeletePhsRecord,
+  onUpsertFeatureRecord,
+  onDeleteFeatureRecord,
   onAddPosyandu,
   onUpdatePosyandu,
   onDeletePosyandu,
@@ -215,14 +352,59 @@ export function AdminAuditPanel({
   onDeleteDraft,
   onUpdateSettings,
   onClearAuditLogs,
+  onAddMasterOption,
+  onUpdateMasterOption,
+  onDeleteMasterOption,
+  onUpdateBuiltinMenu,
+  onReorderBuiltinMenu,
+  onAddCustomFeature,
+  onUpdateCustomFeature,
+  onDeleteCustomFeature,
+  onAddAccount,
+  onUpdateAccount,
+  onDeleteAccount,
+  onUpdateLoginPageConfig,
+  onResetLoginPageConfig,
+  onUpsertAnnouncement,
+  onToggleAnnouncement,
+  onDeleteAnnouncement,
+  firebaseUser,
+  firebaseAuthReady,
+  isFirebaseSyncing,
+  firebaseSyncProgress,
+  firebaseLastSyncedAt,
+  firebaseCloudError,
+  autoSyncEnabled,
+  autoSyncStatus,
+  autoSyncLastCount,
+  onToggleAutoSync,
+  onGoogleSignIn,
+  onGoogleSignOut,
+  onPushAllToFirebase,
+  onPullFromFirebase,
 }: AdminAuditPanelProps) {
-  const [section, setSection] = useState<AuditSection>('posyandu');
+  const [section, setSection] = useState<AuditSection>(initialSection);
   const [searchTerm, setSearchTerm] = useState('');
   const [desaFilter, setDesaFilter] = useState('Semua');
   const [tingkatanFilter, setTingkatanFilter] = useState<'Semua' | KaderTingkatan>('Semua');
   const [auditFilter, setAuditFilter] = useState<'Semua' | AuditActionType>(
     'Semua'
   );
+
+  const adminSummary = computeAdminSummary(
+    appState.posyandus,
+    appState.hariBukaReports,
+    appState.kunjunganRumahReports,
+    appState.puskesmasSettings.activeBulanKey
+  );
+  const sortedCustomFeatures = [...appState.customFeatures].sort(
+    (a, b) => a.urutan - b.urutan
+  );
+  const showSharedFilterBar =
+    section === 'posyandu' ||
+    section === 'kader' ||
+    section === 'laporan' ||
+    section === 'kunjungan';
 
   // Modal state: Posyandu Create / Edit
   const [posyanduModal, setPosyanduModal] = useState<{
@@ -542,89 +724,243 @@ export function AdminAuditPanel({
             </p>
           </div>
 
-          <div
-            role="tablist"
-            aria-label="Bagian Panel Audit Admin"
-            className="flex w-fit max-w-full flex-wrap gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={section === 'posyandu'}
-              onClick={() => setSection('posyandu')}
-              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                section === 'posyandu'
-                  ? 'bg-teal-600 text-white'
-                  : 'text-slate-700 hover:bg-white'
-              }`}
-            >
-              <Database className="h-4 w-4" aria-hidden="true" />
-              Posyandu ({appState.posyandus.length})
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={section === 'kader'}
-              onClick={() => setSection('kader')}
-              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                section === 'kader'
-                  ? 'bg-teal-600 text-white'
-                  : 'text-slate-700 hover:bg-white'
-              }`}
-            >
-              <Users className="h-4 w-4" aria-hidden="true" />
-              Kader ({appState.kaders.length})
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={section === 'laporan'}
-              onClick={() => setSection('laporan')}
-              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                section === 'laporan'
-                  ? 'bg-teal-600 text-white'
-                  : 'text-slate-700 hover:bg-white'
-              }`}
-            >
-              <FilePlus2 className="h-4 w-4" aria-hidden="true" />
-              Laporan ({appState.hariBukaReports.length})
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={section === 'kunjungan'}
-              onClick={() => setSection('kunjungan')}
-              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                section === 'kunjungan'
-                  ? 'bg-teal-600 text-white'
-                  : 'text-slate-700 hover:bg-white'
-              }`}
-            >
-              <Home className="h-4 w-4" aria-hidden="true" />
-              Kunjungan ({appState.kunjunganRumahReports.length})
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={section === 'pengaturan'}
-              onClick={() => {
-                setSettingsForm(appState.puskesmasSettings);
-                setSection('pengaturan');
-              }}
-              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                section === 'pengaturan'
-                  ? 'bg-teal-600 text-white'
-                  : 'text-slate-700 hover:bg-white'
-              }`}
-            >
-              <Settings className="h-4 w-4" aria-hidden="true" />
-              Pengaturan &amp; Audit
-            </button>
+          <div className="space-y-3">
+            <div>
+              <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Data Inti &amp; Pengaturan Sistem
+              </p>
+              <div
+                role="tablist"
+                aria-label="Bagian Panel Audit Admin"
+                className="flex w-fit max-w-full flex-wrap gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={section === 'posyandu'}
+                  onClick={() => setSection('posyandu')}
+                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    section === 'posyandu'
+                      ? 'bg-teal-600 text-white'
+                      : 'text-slate-700 hover:bg-white'
+                  }`}
+                >
+                  <Database className="h-4 w-4" aria-hidden="true" />
+                  Posyandu ({appState.posyandus.length})
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={section === 'kader'}
+                  onClick={() => setSection('kader')}
+                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    section === 'kader'
+                      ? 'bg-teal-600 text-white'
+                      : 'text-slate-700 hover:bg-white'
+                  }`}
+                >
+                  <Users className="h-4 w-4" aria-hidden="true" />
+                  Kader ({appState.kaders.length})
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={section === 'laporan'}
+                  onClick={() => setSection('laporan')}
+                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    section === 'laporan'
+                      ? 'bg-teal-600 text-white'
+                      : 'text-slate-700 hover:bg-white'
+                  }`}
+                >
+                  <FilePlus2 className="h-4 w-4" aria-hidden="true" />
+                  Laporan ({appState.hariBukaReports.length})
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={section === 'kunjungan'}
+                  onClick={() => setSection('kunjungan')}
+                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    section === 'kunjungan'
+                      ? 'bg-teal-600 text-white'
+                      : 'text-slate-700 hover:bg-white'
+                  }`}
+                >
+                  <Home className="h-4 w-4" aria-hidden="true" />
+                  Kunjungan ({appState.kunjunganRumahReports.length})
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={section === 'fitur'}
+                  onClick={() => setSection('fitur')}
+                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    section === 'fitur'
+                      ? 'bg-teal-600 text-white'
+                      : 'text-slate-700 hover:bg-white'
+                  }`}
+                >
+                  <Layers className="h-4 w-4" aria-hidden="true" />
+                  Menu &amp; Fitur ({appState.customFeatures.length})
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={section === 'master'}
+                  onClick={() => setSection('master')}
+                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    section === 'master'
+                      ? 'bg-teal-600 text-white'
+                      : 'text-slate-700 hover:bg-white'
+                  }`}
+                >
+                  <ListChecks className="h-4 w-4" aria-hidden="true" />
+                  Master &amp; Akun
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={section === 'tampilan_awal'}
+                  onClick={() => setSection('tampilan_awal')}
+                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    section === 'tampilan_awal'
+                      ? 'bg-teal-600 text-white'
+                      : 'text-slate-700 hover:bg-white'
+                  }`}
+                >
+                  <LayoutTemplate className="h-4 w-4" aria-hidden="true" />
+                  Tampilan Awal
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={section === 'firebase'}
+                  onClick={() => setSection('firebase')}
+                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    section === 'firebase'
+                      ? 'bg-teal-600 text-white'
+                      : 'text-slate-700 hover:bg-white'
+                  }`}
+                >
+                  <Cloud className="h-4 w-4" aria-hidden="true" />
+                  Firebase Cloud
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={section === 'pengaturan'}
+                  onClick={() => {
+                    setSettingsForm(appState.puskesmasSettings);
+                    setSection('pengaturan');
+                  }}
+                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    section === 'pengaturan'
+                      ? 'bg-teal-600 text-white'
+                      : 'text-slate-700 hover:bg-white'
+                  }`}
+                >
+                  <Settings className="h-4 w-4" aria-hidden="true" />
+                  Pengaturan &amp; Audit
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Capaian, Verifikasi &amp; Program Promkes
+              </p>
+              <div
+                role="tablist"
+                aria-label="Menu Capaian dan Program Promkes di Panel Audit"
+                className="flex w-fit max-w-full flex-wrap gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={section === 'ringkasan'}
+                  onClick={() => setSection('ringkasan')}
+                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    section === 'ringkasan'
+                      ? 'bg-teal-600 text-white'
+                      : 'text-slate-700 hover:bg-white'
+                  }`}
+                >
+                  <BarChart3 className="h-4 w-4" aria-hidden="true" />
+                  Ringkasan Capaian
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={section === 'verifikasi'}
+                  onClick={() => setSection('verifikasi')}
+                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+                    section === 'verifikasi'
+                      ? 'bg-teal-600 text-white'
+                      : 'text-slate-700 hover:bg-white'
+                  }`}
+                >
+                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                  Verifikasi Laporan ({adminSummary.menungguVerifikasi})
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={section === 'phs'}
+                  onClick={() => setSection('phs')}
+                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+                    section === 'phs'
+                      ? 'bg-teal-600 text-white'
+                      : 'text-slate-700 hover:bg-white'
+                  }`}
+                >
+                  <HeartPulse className="h-4 w-4" aria-hidden="true" />
+                  Pendataan PHS ({appState.phsRecords.length})
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={section === 'microsite'}
+                  onClick={() => setSection('microsite')}
+                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    section === 'microsite'
+                      ? 'bg-teal-600 text-white'
+                      : 'text-slate-700 hover:bg-white'
+                  }`}
+                >
+                  <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
+                  Rekap Siap Microsite Promkes
+                </button>
+                {sortedCustomFeatures.map((feat) => {
+                  const tabKey: AuditSection = `feature:${feat.id}`;
+                  return (
+                    <button
+                      key={feat.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={section === tabKey}
+                      onClick={() => setSection(tabKey)}
+                      className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+                        section === tabKey
+                          ? 'bg-teal-600 text-white'
+                          : 'text-slate-700 hover:bg-white'
+                      }`}
+                    >
+                      <Layers className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>
+                        {feat.namaMenu} ({feat.records.length})
+                        {!feat.aktif ? ' · Nonaktif' : ''}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </div>
 
         {/* Shared Filter Bar for Data Tables */}
-        {section !== 'pengaturan' && (
+        {showSharedFilterBar && (
           <div className="mt-5 flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
               <div className="relative">
@@ -1405,7 +1741,136 @@ export function AdminAuditPanel({
             </div>
           </div>
         )}
+
+        {/* Section: Menu & Fitur Kustom Builder */}
+        {section === 'fitur' && (
+          <AdminFeatureManager
+            builtinMenus={appState.builtinMenus}
+            customFeatures={appState.customFeatures}
+            onUpdateBuiltinMenu={onUpdateBuiltinMenu}
+            onReorderBuiltinMenu={onReorderBuiltinMenu}
+            onAddCustomFeature={onAddCustomFeature}
+            onUpdateCustomFeature={onUpdateCustomFeature}
+            onDeleteCustomFeature={onDeleteCustomFeature}
+          />
+        )}
+
+        {/* Section: Master Options & Akun Login CRUD */}
+        {section === 'master' && (
+          <AdminMasterOptionsPanel
+            masterOptions={appState.masterOptions}
+            accounts={appState.accounts}
+            currentUsername={currentUsername}
+            onAddMasterOption={onAddMasterOption}
+            onUpdateMasterOption={onUpdateMasterOption}
+            onDeleteMasterOption={onDeleteMasterOption}
+            onAddAccount={onAddAccount}
+            onUpdateAccount={onUpdateAccount}
+            onDeleteAccount={onDeleteAccount}
+          />
+        )}
+
+        {/* Section: Tampilan Awal (Pre-Login Page CRUD) */}
+        {section === 'tampilan_awal' && (
+          <AdminLoginDisplayEditor
+            appState={appState}
+            onUpdateLoginPageConfig={onUpdateLoginPageConfig}
+            onResetLoginPageConfig={onResetLoginPageConfig}
+            onUpsertAnnouncement={onUpsertAnnouncement}
+            onToggleAnnouncement={onToggleAnnouncement}
+            onDeleteAnnouncement={onDeleteAnnouncement}
+          />
+        )}
+
+        {/* Section: Firebase Firestore Cloud Sync */}
+        {section === 'firebase' && (
+          <AdminFirebaseSyncPanel
+            appState={appState}
+            firebaseUser={firebaseUser}
+            firebaseAuthReady={firebaseAuthReady}
+            isSyncing={isFirebaseSyncing}
+            syncProgress={firebaseSyncProgress}
+            lastSyncedAt={firebaseLastSyncedAt}
+            cloudError={firebaseCloudError}
+            autoSyncEnabled={autoSyncEnabled}
+            autoSyncStatus={autoSyncStatus}
+            autoSyncLastCount={autoSyncLastCount}
+            onToggleAutoSync={onToggleAutoSync}
+            onGoogleSignIn={onGoogleSignIn}
+            onGoogleSignOut={onGoogleSignOut}
+            onPushAllToFirebase={onPushAllToFirebase}
+            onPullFromFirebase={onPullFromFirebase}
+          />
+        )}
       </div>
+
+      {/* Section: Ringkasan Capaian */}
+      {section === 'ringkasan' && (
+        <AdminRingkasanPanel
+          posyandus={appState.posyandus}
+          kaders={appState.kaders}
+          hariBukaReports={appState.hariBukaReports}
+          kunjunganRumahReports={appState.kunjunganRumahReports}
+          draftHariBuka={appState.draftHariBuka}
+          puskesmasSettings={appState.puskesmasSettings}
+        />
+      )}
+
+      {/* Section: Verifikasi Laporan */}
+      {section === 'verifikasi' && (
+        <AdminVerifyPanel
+          posyandus={appState.posyandus}
+          reports={appState.hariBukaReports}
+          verifikatorName={appState.puskesmasSettings.petugasPromkes}
+          onVerifyReport={onVerifyReport}
+        />
+      )}
+
+      {/* Section: Pendataan PHS */}
+      {section === 'phs' && (
+        <PhsManagerView
+          isAdmin
+          records={appState.phsRecords}
+          posyandus={appState.posyandus}
+          desaOptions={appState.masterOptions.desaList}
+          puskesmasSettings={appState.puskesmasSettings}
+          onUpsertRecord={onUpsertPhsRecord}
+          onDeleteRecord={onDeletePhsRecord}
+        />
+      )}
+
+      {/* Section: Rekap Siap Microsite Promkes */}
+      {section === 'microsite' && (
+        <AdminMicrositePanel
+          posyandus={appState.posyandus}
+          hariBukaReports={appState.hariBukaReports}
+          kunjunganRumahReports={appState.kunjunganRumahReports}
+          draftHariBuka={appState.draftHariBuka}
+          activeBulanKey={appState.puskesmasSettings.activeBulanKey}
+        />
+      )}
+
+      {/* Section: Program Promkes & Custom Features CRUD (Jadwal Posyandu, Penyuluhan Dalam/Luar Gedung, SMD/MMD, GERMAS, dst.) */}
+      {section.startsWith('feature:') && (() => {
+        const featId = section.slice('feature:'.length);
+        const feat = appState.customFeatures.find((f) => f.id === featId);
+        if (!feat) {
+          return (
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-600">
+              Menu fitur ini telah dihapus atau tidak tersedia.
+            </div>
+          );
+        }
+        return (
+          <CustomFeatureView
+            feature={feat}
+            posyandus={appState.posyandus}
+            onUpsertRecord={onUpsertFeatureRecord}
+            onDeleteRecord={onDeleteFeatureRecord}
+            onManageFeature={() => setSection('fitur')}
+          />
+        );
+      })()}
 
       {/* Modal: Add / Edit Posyandu */}
       {posyanduModal && (
@@ -1964,7 +2429,7 @@ export function AdminAuditPanel({
                     Topik Penyuluhan
                   </p>
                   <div className="mt-1.5 space-y-1.5">
-                    {TOPIK_PENYULUHAN_OPTIONS.map((topic) => (
+                    {appState.masterOptions.topikPenyuluhan.map((topic) => (
                       <label
                         key={topic}
                         className="flex items-center gap-2 text-sm text-slate-700"
@@ -2002,7 +2467,7 @@ export function AdminAuditPanel({
                     Sumber Dana
                   </p>
                   <div className="mt-1.5 space-y-1.5">
-                    {SUMBER_DANA_OPTIONS.map((dana) => (
+                    {appState.masterOptions.sumberDana.map((dana) => (
                       <label
                         key={dana}
                         className="flex items-center gap-2 text-sm text-slate-700"
@@ -2057,6 +2522,27 @@ export function AdminAuditPanel({
                   className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900"
                 />
               </div>
+
+              <DocumentationPhotoInput
+                inputId="audit-rep-doc-photo"
+                fotoDataUrl={reportModal.form.fotoDataUrl}
+                fotoLabel={reportModal.form.fotoLabel}
+                label="Foto / Dokumentasi Hari Buka (opsional)"
+                onChange={(next) =>
+                  setReportModal((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          form: {
+                            ...prev.form,
+                            fotoDataUrl: next.fotoDataUrl,
+                            fotoLabel: next.fotoLabel,
+                          },
+                        }
+                      : null
+                  )
+                }
+              />
             </div>
 
             {modalError && (
@@ -2247,7 +2733,7 @@ export function AdminAuditPanel({
                   Tindak Lanjut
                 </p>
                 <div className="mt-1.5 space-y-1.5">
-                  {TINDAK_LANJUT_OPTIONS.map((opt) => (
+                  {appState.masterOptions.tindakLanjut.map((opt) => (
                     <label
                       key={opt}
                       className="flex items-center gap-2 text-sm text-slate-700"
@@ -2298,6 +2784,27 @@ export function AdminAuditPanel({
                   className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900"
                 />
               </div>
+
+              <DocumentationPhotoInput
+                inputId="audit-visit-doc-photo"
+                fotoDataUrl={visitModal.form.fotoDataUrl}
+                fotoLabel={visitModal.form.fotoLabel}
+                label="Foto / Dokumentasi Kunjungan Rumah (opsional)"
+                onChange={(next) =>
+                  setVisitModal((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          form: {
+                            ...prev.form,
+                            fotoDataUrl: next.fotoDataUrl,
+                            fotoLabel: next.fotoLabel,
+                          },
+                        }
+                      : null
+                  )
+                }
+              />
             </div>
 
             {modalError && (

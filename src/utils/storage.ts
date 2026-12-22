@@ -1,6 +1,8 @@
 import { INITIAL_SEED_STATE } from '../data/seedData';
 import type { AppState } from '../types/posyandu';
+import { normalizePenyuluhanDalamGedungFeature } from './adminFeatureLogic';
 import type { AuthSession } from './authLogic';
+import { mergeLoginPageConfig } from './loginConfigLogic';
 
 const STORAGE_KEY = 'elapor_posyandu_ilp_state_v3';
 const SESSION_KEY = 'elapor_posyandu_auth_session_v1';
@@ -83,12 +85,37 @@ export function loadAppState(): AppState {
       {}
     );
 
-    const resolvedPosyandus = hasSavedKaders
+    const SASARAN_CLEARED_KEY = 'elapor_sasaran_cleared_v1';
+    const shouldClearSasaran =
+      window.localStorage.getItem(SASARAN_CLEARED_KEY) !== 'true';
+
+    const resolvedPosyandusBase = hasSavedKaders
       ? parsed.posyandus
       : parsed.posyandus.map((p) => ({
           ...p,
           jumlahKaderTerdaftar: kaderCountByPyd[p.id] ?? p.jumlahKaderTerdaftar,
         }));
+
+    const resolvedPosyandus = shouldClearSasaran
+      ? resolvedPosyandusBase.map((p) => ({
+          ...p,
+          defaultSasaran: {
+            bayi_balita: 0,
+            ibu_hamil: 0,
+            remaja: 0,
+            usia_produktif: 0,
+            lansia: 0,
+          },
+        }))
+      : resolvedPosyandusBase;
+
+    if (shouldClearSasaran) {
+      try {
+        window.localStorage.setItem(SASARAN_CLEARED_KEY, 'true');
+      } catch {
+        // Ignore storage errors
+      }
+    }
 
     return {
       activeRole: safeRole,
@@ -107,6 +134,94 @@ export function loadAppState(): AppState {
       auditLogs: Array.isArray(parsed.auditLogs)
         ? parsed.auditLogs
         : INITIAL_SEED_STATE.auditLogs,
+      masterOptions: parsed.masterOptions
+        ? {
+            topikPenyuluhan:
+              Array.isArray(parsed.masterOptions.topikPenyuluhan) &&
+              parsed.masterOptions.topikPenyuluhan.length > 0
+                ? parsed.masterOptions.topikPenyuluhan
+                : INITIAL_SEED_STATE.masterOptions.topikPenyuluhan,
+            sumberDana:
+              Array.isArray(parsed.masterOptions.sumberDana) &&
+              parsed.masterOptions.sumberDana.length > 0
+                ? parsed.masterOptions.sumberDana
+                : INITIAL_SEED_STATE.masterOptions.sumberDana,
+            tindakLanjut:
+              Array.isArray(parsed.masterOptions.tindakLanjut) &&
+              parsed.masterOptions.tindakLanjut.length > 0
+                ? parsed.masterOptions.tindakLanjut
+                : INITIAL_SEED_STATE.masterOptions.tindakLanjut,
+            desaList:
+              Array.isArray(parsed.masterOptions.desaList) &&
+              parsed.masterOptions.desaList.length > 0
+                ? parsed.masterOptions.desaList
+                : INITIAL_SEED_STATE.masterOptions.desaList,
+          }
+        : INITIAL_SEED_STATE.masterOptions,
+      builtinMenus: (() => {
+        const savedMenus =
+          Array.isArray(parsed.builtinMenus) && parsed.builtinMenus.length > 0
+            ? [...parsed.builtinMenus]
+            : [...INITIAL_SEED_STATE.builtinMenus];
+        const hasPhs = savedMenus.some((m) => m.key === 'phs');
+        if (!hasPhs) {
+          const defaultPhs = INITIAL_SEED_STATE.builtinMenus.find(
+            (m) => m.key === 'phs'
+          );
+          if (defaultPhs) {
+            savedMenus.push({
+              ...defaultPhs,
+              order: savedMenus.length + 1,
+            });
+          }
+        }
+        return savedMenus;
+      })(),
+      customFeatures: (() => {
+        const savedFeatures = Array.isArray(parsed.customFeatures)
+          ? [...parsed.customFeatures]
+          : [...INITIAL_SEED_STATE.customFeatures];
+        const existingIds = new Set(savedFeatures.map((f) => f.id));
+        const defaultIdsToBackfill = [
+          'feat-penyuluhan-dalam-gedung',
+          'feat-penyuluhan-luar-gedung',
+          'feat-smd-mmd',
+          'feat-germas',
+        ];
+        for (const id of defaultIdsToBackfill) {
+          if (!existingIds.has(id)) {
+            const seedFeature = INITIAL_SEED_STATE.customFeatures.find(
+              (f) => f.id === id
+            );
+            if (seedFeature) {
+              savedFeatures.push({
+                ...seedFeature,
+                urutan: savedFeatures.length + 1,
+              });
+            }
+          }
+        }
+        const PDG_KLASTER_KEY = 'elapor_pdg_klaster_v1';
+        const shouldMigratePdg =
+          window.localStorage.getItem(PDG_KLASTER_KEY) !== 'true';
+        if (shouldMigratePdg) {
+          try {
+            window.localStorage.setItem(PDG_KLASTER_KEY, 'true');
+          } catch {
+            // Ignore storage errors
+          }
+          return savedFeatures.map(normalizePenyuluhanDalamGedungFeature);
+        }
+        return savedFeatures;
+      })(),
+      accounts:
+        Array.isArray(parsed.accounts) && parsed.accounts.length > 0
+          ? parsed.accounts
+          : INITIAL_SEED_STATE.accounts,
+      phsRecords: Array.isArray(parsed.phsRecords)
+        ? parsed.phsRecords
+        : INITIAL_SEED_STATE.phsRecords,
+      loginPageConfig: mergeLoginPageConfig(parsed.loginPageConfig),
     };
   } catch {
     return INITIAL_SEED_STATE;

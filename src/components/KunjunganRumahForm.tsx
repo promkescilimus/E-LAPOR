@@ -7,6 +7,7 @@ import {
   Plus,
   Send,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import type {
   ClusterKey,
@@ -23,12 +24,14 @@ import { compressImageFile } from '../utils/storage';
 
 interface KunjunganRumahFormProps {
   posyandu: Posyandu;
+  tindakLanjutOptions?: string[];
   onSubmitVisit: (visit: KunjunganRumahReport) => void;
   onCancel: () => void;
 }
 
 export function KunjunganRumahForm({
   posyandu,
+  tindakLanjutOptions = TINDAK_LANJUT_OPTIONS,
   onSubmitVisit,
   onCancel,
 }: KunjunganRumahFormProps) {
@@ -221,7 +224,7 @@ export function KunjunganRumahForm({
             Tindak lanjut yang dilakukan
           </p>
           <div className="mt-3 space-y-2.5">
-            {TINDAK_LANJUT_OPTIONS.map((opt) => {
+            {tindakLanjutOptions.map((opt) => {
               const selected = tindakLanjut.includes(opt);
               return (
                 <button
@@ -282,23 +285,47 @@ export function KunjunganRumahForm({
               </div>
             </div>
           ) : (
-            <label
-              htmlFor="upload-foto-kunjungan"
-              className="mt-2.5 flex min-h-[110px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-teal-400 bg-teal-50/50 p-4 text-center hover:bg-teal-50"
-            >
-              <Camera className="h-7 w-7 text-teal-700" aria-hidden="true" />
-              <span className="text-base font-bold text-teal-900">
-                📷 Ambil / Pilih Foto Kunjungan
-              </span>
-              <input
-                id="upload-foto-kunjungan"
-                type="file"
-                accept="image/*"
-                capture="environment"
-                onChange={handlePhotoUpload}
-                className="sr-only"
-              />
-            </label>
+            <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <label
+                htmlFor="upload-foto-kunjungan-file"
+                className="flex min-h-[104px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-teal-400 bg-teal-50/50 p-4 text-center hover:bg-teal-50"
+              >
+                <Upload className="h-6 w-6 text-teal-700" aria-hidden="true" />
+                <span className="text-sm font-bold text-teal-900">
+                  Pilih dari Galeri / File
+                </span>
+                <span className="text-xs text-slate-600">
+                  Foto tersimpan di perangkat
+                </span>
+                <input
+                  id="upload-foto-kunjungan-file"
+                  type="file"
+                  accept="image/*"
+                  onChange={handlePhotoUpload}
+                  className="sr-only"
+                />
+              </label>
+              <label
+                htmlFor="upload-foto-kunjungan-camera"
+                className="flex min-h-[104px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-slate-300 bg-white p-4 text-center hover:border-teal-400 hover:bg-slate-50"
+              >
+                <Camera className="h-6 w-6 text-slate-700" aria-hidden="true" />
+                <span className="text-sm font-bold text-slate-900">
+                  Ambil Foto Kamera
+                </span>
+                <span className="text-xs text-slate-600">
+                  Foto langsung di lokasi
+                </span>
+                <input
+                  id="upload-foto-kunjungan-camera"
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={handlePhotoUpload}
+                  className="sr-only"
+                />
+              </label>
+            </div>
           )}
         </div>
 

@@ -65,6 +65,8 @@ export interface HariBukaReport {
   catatanAdmin: string;
   namaVerifikator?: string;
   verifiedAt?: string;
+  submittedByUid?: string;
+  submittedByName?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -83,6 +85,8 @@ export interface HariBukaDraft {
   fotoDataUrl?: string;
   fotoLabel?: string;
   editingReportId?: string;
+  submittedByUid?: string;
+  submittedByName?: string;
   savedAt: string;
 }
 
@@ -97,6 +101,8 @@ export interface KunjunganRumahReport {
   catatan?: string;
   fotoDataUrl?: string;
   fotoLabel?: string;
+  submittedByUid?: string;
+  submittedByName?: string;
   createdAt: string;
 }
 
@@ -144,7 +150,13 @@ export type AuditEntityType =
   | 'Laporan Hari Buka'
   | 'Kunjungan Rumah'
   | 'Draft'
-  | 'Pengaturan Sistem';
+  | 'Pengaturan Sistem'
+  | 'Menu & Fitur'
+  | 'Data Fitur'
+  | 'Master Opsi'
+  | 'Akun'
+  | 'Pendataan PHS'
+  | 'Tampilan Awal';
 
 export interface AuditLogEntry {
   id: string;
@@ -154,6 +166,130 @@ export interface AuditLogEntry {
   entity: AuditEntityType;
   targetId: string;
   summary: string;
+}
+
+export interface MasterOptions {
+  topikPenyuluhan: string[];
+  sumberDana: string[];
+  tindakLanjut: string[];
+  desaList: string[];
+}
+
+export type BuiltinMenuKey =
+  | 'ringkasan'
+  | 'verifikasi'
+  | 'audit'
+  | 'phs'
+  | 'microsite';
+
+export interface BuiltinMenuConfig {
+  key: BuiltinMenuKey;
+  label: string;
+  visible: boolean;
+  order: number;
+}
+
+export type CustomFeatureFieldType =
+  | 'text'
+  | 'number'
+  | 'date'
+  | 'select'
+  | 'textarea'
+  | 'checkbox';
+
+export interface CustomFeatureField {
+  id: string;
+  label: string;
+  type: CustomFeatureFieldType;
+  required: boolean;
+  options?: string[];
+}
+
+export type CustomFeatureValue = string | number | boolean;
+
+export interface CustomFeatureRecord {
+  id: string;
+  posyanduId?: string;
+  values: Record<string, CustomFeatureValue>;
+  fotoDataUrl?: string;
+  fotoLabel?: string;
+  submittedByUid?: string;
+  submittedByName?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type FeatureTargetRole = 'admin' | 'kader' | 'semua';
+
+export interface CustomFeature {
+  id: string;
+  namaMenu: string;
+  deskripsi: string;
+  targetRole: FeatureTargetRole;
+  aktif: boolean;
+  urutan: number;
+  fields: CustomFeatureField[];
+  records: CustomFeatureRecord[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface UserAccount {
+  id: string;
+  username: string;
+  displayName: string;
+  accountType: UserRole;
+  passwordSha256: string;
+  aktif: boolean;
+  createdAt: string;
+}
+
+export type PhsAnswer = 1 | 0 | null;
+
+export type PhsIndicatorKey =
+  | 'aktivitasFisik'
+  | 'cuciTangan'
+  | 'buahSayur'
+  | 'tidakMerokok'
+  | 'cekTekananDarah'
+  | 'cekGulaDarah';
+
+export type PhsIndividualStatus =
+  | 'Ber-PHS'
+  | 'Belum Ber-PHS'
+  | 'Belum Lengkap'
+  | 'Di Bawah Batas Usia (<5 th)';
+
+export interface PhsArtMember {
+  id: string;
+  nama: string;
+  umurTahun: number;
+  jenisKelamin: 'L' | 'P';
+  punyaFaktorRisiko: boolean;
+  answers: Record<PhsIndicatorKey, PhsAnswer>;
+  statusIndividu: PhsIndividualStatus;
+}
+
+export interface PhsFamilyRecord {
+  id: string;
+  posyanduId: string;
+  bulanKey: string;
+  tanggalPendataan: string;
+  rt: string;
+  rw: string;
+  namaPosyandu: string;
+  desa: string;
+  kecamatan: string;
+  puskesmas: string;
+  nomorUrutKk: string;
+  namaKepalaKeluarga: string;
+  anggotaRumahTangga: PhsArtMember[];
+  fotoDataUrl?: string;
+  fotoLabel?: string;
+  submittedByUid?: string;
+  submittedByName?: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface MicrositeRow {
@@ -182,6 +318,37 @@ export interface MicrositeRow {
   statusVerifikasi: PosyanduMonthStatus;
 }
 
+export interface PublicAnnouncementItem {
+  id: string;
+  judul: string;
+  isi: string;
+  tanggal: string;
+  aktif: boolean;
+}
+
+export interface LoginPageConfig {
+  namaAplikasi: string;
+  teksTombolMasuk: string;
+  tampilkanGrafikCapaian: boolean;
+  defaultPeriodeGrafik: 'bulan' | 'triwulan' | 'semester' | 'tahun';
+  labelBagianGrafik: string;
+  tampilkanKpiPublik: boolean;
+  tampilkanGaleriDokumentasi: boolean;
+  hiddenActivityIds: string[];
+  tampilkanPengumuman: boolean;
+  pengumumanList: PublicAnnouncementItem[];
+  judulFormLogin: string;
+  subjudulFormLogin: string;
+  teksTombolSubmit: string;
+  tampilkanPanelInfo: boolean;
+  labelKickerInfo: string;
+  judulPanelInfo: string;
+  deskripsiPanelInfo: string;
+  gambarInfoDataUrl: string;
+  gambarInfoLabel: string;
+  captionGambarInfo: string;
+}
+
 export interface AppState {
   activeRole: UserRole;
   activePosyanduId: string;
@@ -192,5 +359,10 @@ export interface AppState {
   kunjunganRumahReports: KunjunganRumahReport[];
   draftHariBuka: Record<string, HariBukaDraft>;
   auditLogs: AuditLogEntry[];
+  masterOptions: MasterOptions;
+  builtinMenus: BuiltinMenuConfig[];
+  customFeatures: CustomFeature[];
+  accounts: UserAccount[];
+  phsRecords: PhsFamilyRecord[];
+  loginPageConfig: LoginPageConfig;
 }
-

@@ -39,16 +39,18 @@ export function Header({
           </div>
 
           <div className="flex items-center gap-1.5 lg:hidden shrink-0">
-            <button
-              type="button"
-              onClick={onResetDemo}
-              aria-label="Reset Simulasi"
-              className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 whitespace-nowrap shrink-0"
-              title="Kembalikan data simulasi awal"
-            >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              Reset
-            </button>
+            {activeRole === 'admin' && (
+              <button
+                type="button"
+                onClick={onResetDemo}
+                aria-label="Reset Simulasi"
+                className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 whitespace-nowrap shrink-0"
+                title="Kembalikan data simulasi awal"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                Reset
+              </button>
+            )}
             <button
               type="button"
               onClick={onLogout}
@@ -89,7 +91,7 @@ export function Header({
             })}
           </nav>
         ) : (
-          <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-700 lg:justify-center">
+          <div className="flex items-center justify-center rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-700">
             <span className="font-semibold text-teal-800">
               {session.displayName}
             </span>
@@ -107,14 +109,16 @@ export function Header({
           <span className="text-sm text-slate-600 whitespace-nowrap">
             Akun: <strong className="text-slate-900">{session.username}</strong>
           </span>
-          <button
-            type="button"
-            onClick={onResetDemo}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 whitespace-nowrap shrink-0"
-          >
-            <RotateCcw className="h-4 w-4" aria-hidden="true" />
-            Reset
-          </button>
+          {activeRole === 'admin' && (
+            <button
+              type="button"
+              onClick={onResetDemo}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 whitespace-nowrap shrink-0"
+            >
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              Reset
+            </button>
+          )}
           <button
             type="button"
             onClick={onLogout}

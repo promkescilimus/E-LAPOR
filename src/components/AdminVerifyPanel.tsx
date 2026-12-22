@@ -26,6 +26,7 @@ interface AdminVerifyPanelProps {
   posyandus: Posyandu[];
   reports: HariBukaReport[];
   verifikatorName: string;
+  draftPosyanduNames?: string[];
   onVerifyReport: (
     reportId: string,
     status: ReportStatus,
@@ -46,6 +47,7 @@ export function AdminVerifyPanel({
   posyandus,
   reports,
   verifikatorName,
+  draftPosyanduNames = [],
   onVerifyReport,
 }: AdminVerifyPanelProps) {
   const [filter, setFilter] = useState<FilterOption>('Semua');
@@ -160,6 +162,17 @@ export function AdminVerifyPanel({
           })}
         </div>
       </div>
+
+      {draftPosyanduNames.length > 0 && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-sm text-amber-900">
+          <strong>Sedang diisi kader ({draftPosyanduNames.length} Posyandu):</strong>{' '}
+          {draftPosyanduNames.slice(0, 8).join(', ')}
+          {draftPosyanduNames.length > 8
+            ? ` dan ${draftPosyanduNames.length - 8} lainnya`
+            : ''}
+          . Status tampil sebagai <strong>Draft Tersimpan</strong> di Ringkasan Capaian.
+        </div>
+      )}
 
       {/* Report Grid */}
       {filteredReports.length === 0 ? (

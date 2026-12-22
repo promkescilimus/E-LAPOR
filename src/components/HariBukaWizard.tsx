@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -10,6 +10,7 @@ import {
   Save,
   Send,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import type {
   ClusterKey,
@@ -38,7 +39,11 @@ interface HariBukaWizardProps {
   existingReport?: HariBukaReport;
   savedDraft?: HariBukaDraft;
   allReports: HariBukaReport[];
+  topikOptions?: string[];
+  sumberDanaOptions?: string[];
   onSaveDraft: (draft: HariBukaDraft) => void;
+  onAutoSaveDraft?: (draft: HariBukaDraft) => void;
+  autoSaveState?: 'idle' | 'saving' | 'saved' | 'error';
   onSubmitReport: (report: HariBukaReport) => void;
   onCancel: () => void;
 }
@@ -48,7 +53,11 @@ export function HariBukaWizard({
   existingReport,
   savedDraft,
   allReports,
+  topikOptions = TOPIK_PENYULUHAN_OPTIONS,
+  sumberDanaOptions = SUMBER_DANA_OPTIONS,
   onSaveDraft,
+  onAutoSaveDraft,
+  autoSaveState = 'idle',
   onSubmitReport,
   onCancel,
 }: HariBukaWizardProps) {
@@ -92,6 +101,76 @@ export function HariBukaWizard({
   );
   const [compressInfo, setCompressInfo] = useState<string>('');
   const [stepError, setStepError] = useState<string>('');
+
+  const initialSnapshotRef = useRef<string | null>(null);
+  const lastAutoSavedRef = useRef<string | null>(null);
+  const autoSaveFnRef = useRef(onAutoSaveDraft);
+  autoSaveFnRef.current = onAutoSaveDraft;
+
+  const currentComparablePayload = JSON.stringify({
+    posyanduId: posyandu.id,
+    step,
+    tanggalKegiatan,
+    melayaniSemuaUsia,
+    kaderHadir,
+    clusters,
+    topikPenyuluhan,
+    statusPmt,
+    sumberDana,
+    catatanKendala,
+    fotoDataUrl: fotoDataUrl ?? '',
+    fotoLabel: fotoLabel ?? '',
+    editingReportId: existingReport?.id ?? '',
+  });
+
+  if (initialSnapshotRef.current === null) {
+    initialSnapshotRef.current = currentComparablePayload;
+    lastAutoSavedRef.current = currentComparablePayload;
+  }
+
+  useEffect(() => {
+    if (!autoSaveFnRef.current) return;
+    if (currentComparablePayload === lastAutoSavedRef.current) return;
+
+    const timer = window.setTimeout(() => {
+      if (!autoSaveFnRef.current) return;
+      if (currentComparablePayload === lastAutoSavedRef.current) return;
+      lastAutoSavedRef.current = currentComparablePayload;
+      autoSaveFnRef.current({
+        posyanduId: posyandu.id,
+        step,
+        tanggalKegiatan,
+        melayaniSemuaUsia,
+        kaderHadir,
+        clusters,
+        topikPenyuluhan,
+        statusPmt,
+        sumberDana,
+        catatanKendala,
+        fotoDataUrl,
+        fotoLabel,
+        editingReportId: existingReport?.id,
+        savedAt: new Date().toISOString(),
+      });
+    }, 1800);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    currentComparablePayload,
+    posyandu.id,
+    step,
+    tanggalKegiatan,
+    melayaniSemuaUsia,
+    kaderHadir,
+    clusters,
+    topikPenyuluhan,
+    statusPmt,
+    sumberDana,
+    catatanKendala,
+    fotoDataUrl,
+    fotoLabel,
+    existingReport?.id,
+  ]);
 
   const allClustersValid = validateAllClusters(clusters);
 
@@ -262,13 +341,32 @@ export function HariBukaWizard({
           </span>
         </div>
 
-        <div className="mt-3">
-          <p className="text-sm font-medium text-slate-500">
-            {posyandu.nama} · {posyandu.desa}
-          </p>
-          <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">
-            {stepTitles[step]}
-          </h1>
+        <div className="mt-3 flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <p className="text-sm font-medium text-slate-500">
+              {posyandu.nama} · {posyandu.desa}
+            </p>
+            <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">
+              {stepTitles[step]}
+            </h1>
+          </div>
+          {autoSaveState !== 'idle' && (
+            <span
+              className={`text-xs font-semibold ${
+                autoSaveState === 'saved'
+                  ? 'text-emerald-700'
+                  : autoSaveState === 'error'
+                    ? 'text-rose-700'
+                    : 'text-teal-700'
+              }`}
+            >
+              {autoSaveState === 'saving'
+                ? 'Menyimpan draft otomatis...'
+                : autoSaveState === 'saved'
+                  ? 'Draft tersimpan otomatis'
+                  : 'Tersimpan lokal (Firebase belum terhubung)'}
+            </span>
+          )}
         </div>
 
         {/* 4-Step Progress Bar */}
@@ -400,7 +498,16 @@ export function HariBukaWizard({
       {step === 2 && (
         <div className="space-y-4">
           <div className="rounded-2xl border border-teal-200 bg-teal-50/70 p-4 text-base text-teal-950">
-            Angka <strong>Sasaran</strong> sudah diisi otomatis dari bulan lalu, tetapi bisa diubah jika ada warga baru atau pindah.
+            {CLUSTER_KEYS.every((k) => clusters[k].sasaran === 0) ? (
+              <>
+                Silakan isi jumlah <strong>Sasaran</strong> sesuai data{' '}
+                <strong>{posyandu.nama}</strong>. Angka ini akan otomatis tersimpan untuk pelaporan bulan berikutnya.
+              </>
+            ) : (
+              <>
+                Angka <strong>Sasaran</strong> sudah terisi otomatis dari data Posyandu, tetapi bisa diubah jika ada warga baru atau pindah.
+              </>
+            )}
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -536,7 +643,7 @@ export function HariBukaWizard({
               Topik penyuluhan hari ini (boleh pilih lebih dari satu)
             </p>
             <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              {TOPIK_PENYULUHAN_OPTIONS.map((topic) => {
+              {topikOptions.map((topic) => {
                 const selected = topikPenyuluhan.includes(topic);
                 return (
                   <button
@@ -614,7 +721,7 @@ export function HariBukaWizard({
               Sumber dana kegiatan
             </p>
             <div className="mt-3 grid grid-cols-2 gap-2.5">
-              {SUMBER_DANA_OPTIONS.map((dana) => {
+              {sumberDanaOptions.map((dana) => {
                 const selected = sumberDana.includes(dana);
                 return (
                   <button
@@ -690,26 +797,48 @@ export function HariBukaWizard({
               </div>
             ) : (
               <div className="mt-3 space-y-3">
-                <label
-                  htmlFor="upload-foto-haribuka"
-                  className="flex min-h-[140px] cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-teal-400 bg-teal-50/50 p-6 text-center transition-colors hover:bg-teal-50"
-                >
-                  <Camera className="h-9 w-9 text-teal-700" aria-hidden="true" />
-                  <span className="text-base font-bold text-teal-900">
-                    📷 Buka Kamera / Pilih Foto Kegiatan
-                  </span>
-                  <span className="text-sm text-slate-600">
-                    Foto dikompresi otomatis agar hemat kuota
-                  </span>
-                  <input
-                    id="upload-foto-haribuka"
-                    type="file"
-                    accept="image/*"
-                    capture="environment"
-                    onChange={handlePhotoUpload}
-                    className="sr-only"
-                  />
-                </label>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <label
+                    htmlFor="upload-foto-haribuka-file"
+                    className="flex min-h-[120px] cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-teal-400 bg-teal-50/50 p-5 text-center transition-colors hover:bg-teal-50"
+                  >
+                    <Upload className="h-8 w-8 text-teal-700" aria-hidden="true" />
+                    <span className="text-base font-bold text-teal-900">
+                      Pilih dari Galeri / File
+                    </span>
+                    <span className="text-xs text-slate-600">
+                      Gunakan foto yang sudah tersimpan di HP/perangkat
+                    </span>
+                    <input
+                      id="upload-foto-haribuka-file"
+                      type="file"
+                      accept="image/*"
+                      onChange={handlePhotoUpload}
+                      className="sr-only"
+                    />
+                  </label>
+
+                  <label
+                    htmlFor="upload-foto-haribuka-camera"
+                    className="flex min-h-[120px] cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 bg-white p-5 text-center transition-colors hover:border-teal-400 hover:bg-slate-50"
+                  >
+                    <Camera className="h-8 w-8 text-slate-700" aria-hidden="true" />
+                    <span className="text-base font-bold text-slate-900">
+                      Ambil Foto Kamera
+                    </span>
+                    <span className="text-xs text-slate-600">
+                      Foto langsung kegiatan (otomatis dikompres)
+                    </span>
+                    <input
+                      id="upload-foto-haribuka-camera"
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      onChange={handlePhotoUpload}
+                      className="sr-only"
+                    />
+                  </label>
+                </div>
 
                 <button
                   type="button"

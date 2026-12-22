@@ -1,0 +1,345 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Trusted Firebase UID registered as an administrator for UPTD Puskesmas Cilimus.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "updatedAt"]
+    },
+    "AppSettings": {
+      "title": "AppSettings",
+      "description": "Puskesmas identity, master options, built-in menu order, and active Posyandu pointer.",
+      "type": "object",
+      "properties": {
+        "activePosyanduId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "puskesmasSettings": { "type": "object" },
+        "masterOptions": { "type": "object" },
+        "builtinMenus": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["activePosyanduId", "puskesmasSettings", "masterOptions", "builtinMenus", "updatedAt"]
+    },
+    "PublicLoginConfig": {
+      "title": "PublicLoginConfig",
+      "description": "Non-PII pre-login display configuration, branding, toggles, and public announcements.",
+      "type": "object",
+      "properties": {
+        "namaAplikasi": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "teksTombolMasuk": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "tampilkanGrafikCapaian": { "type": "boolean" },
+        "defaultPeriodeGrafik": { "type": "string", "enum": ["bulan", "triwulan", "semester", "tahun"] },
+        "labelBagianGrafik": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "tampilkanKpiPublik": { "type": "boolean" },
+        "tampilkanGaleriDokumentasi": { "type": "boolean" },
+        "hiddenActivityIds": { "type": "array" },
+        "tampilkanPengumuman": { "type": "boolean" },
+        "pengumumanList": { "type": "array" },
+        "judulFormLogin": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "subjudulFormLogin": { "type": "string", "maxLength": 300 },
+        "teksTombolSubmit": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "tampilkanPanelInfo": { "type": "boolean" },
+        "labelKickerInfo": { "type": "string", "maxLength": 120 },
+        "judulPanelInfo": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "deskripsiPanelInfo": { "type": "string", "maxLength": 600 },
+        "gambarInfoDataUrl": { "type": "string", "maxLength": 350000 },
+        "gambarInfoLabel": { "type": "string", "maxLength": 200 },
+        "captionGambarInfo": { "type": "string", "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "namaAplikasi",
+        "teksTombolMasuk",
+        "tampilkanGrafikCapaian",
+        "defaultPeriodeGrafik",
+        "labelBagianGrafik",
+        "tampilkanKpiPublik",
+        "tampilkanGaleriDokumentasi",
+        "hiddenActivityIds",
+        "tampilkanPengumuman",
+        "pengumumanList",
+        "judulFormLogin",
+        "subjudulFormLogin",
+        "teksTombolSubmit",
+        "tampilkanPanelInfo",
+        "labelKickerInfo",
+        "judulPanelInfo",
+        "deskripsiPanelInfo",
+        "gambarInfoDataUrl",
+        "gambarInfoLabel",
+        "captionGambarInfo",
+        "updatedAt"
+      ]
+    },
+    "Posyandu": {
+      "title": "Posyandu",
+      "description": "Registered Posyandu Siklus Hidup record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nomorUrut": { "type": "number" },
+        "nama": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "desa": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "kecamatan": { "type": "string", "maxLength": 100 },
+        "kabupaten": { "type": "string", "maxLength": 100 },
+        "provinsi": { "type": "string", "maxLength": 100 },
+        "puskesmas": { "type": "string", "maxLength": 150 },
+        "noRegPuskesmas": { "type": "string", "maxLength": 40 },
+        "statusKriteria": { "type": "string", "enum": ["MEMENUHI", "BELUM MEMENUHI"] },
+        "strata": { "type": "string", "enum": ["Purwa", "Madya", "Utama"] },
+        "jumlahKaderTerdaftar": { "type": "number" },
+        "namaKetuaKader": { "type": "string", "maxLength": 120 },
+        "defaultSasaran": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "nomorUrut", "nama", "desa", "statusKriteria", "strata", "jumlahKaderTerdaftar", "namaKetuaKader", "defaultSasaran", "updatedAt"]
+    },
+    "KaderMember": {
+      "title": "KaderMember",
+      "description": "Registered Kader Posyandu record linked to a Posyandu.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nomorUrut": { "type": "number" },
+        "nama": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "usia": { "type": "number" },
+        "jenisKelamin": { "type": "string", "enum": ["P", "L"] },
+        "posyanduId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "desa": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "tingkatan": { "type": "string", "enum": ["UTAMA", "MADYA", "PURWA", "BELUM ADA STATUS"] },
+        "pelatihan25Keterampilan": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "nomorUrut", "nama", "jenisKelamin", "posyanduId", "desa", "tingkatan", "pelatihan25Keterampilan", "updatedAt"]
+    },
+    "HariBukaReport": {
+      "title": "HariBukaReport",
+      "description": "Monthly Posyandu Hari Buka ILP report with verification status and optional compressed photo.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "posyanduId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bulanKey": { "type": "string", "pattern": "^\\d{4}-\\d{2}$", "maxLength": 7 },
+        "tanggalKegiatan": { "type": "string", "maxLength": 20 },
+        "melayaniSemuaUsia": { "type": "boolean" },
+        "kaderHadir": { "type": "number" },
+        "clusters": { "type": "object" },
+        "topikPenyuluhan": { "type": "array" },
+        "statusPmt": { "type": "string", "enum": ["sesuai_standar", "belum_standar", "tidak_ada"] },
+        "sumberDana": { "type": "array" },
+        "catatanKendala": { "type": "string", "maxLength": 1000 },
+        "fotoDataUrl": { "type": "string", "maxLength": 350000 },
+        "fotoLabel": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "enum": ["Menunggu Verifikasi", "Sudah Diverifikasi", "Perlu Revisi"] },
+        "catatanAdmin": { "type": "string", "maxLength": 1000 },
+        "namaVerifikator": { "type": "string", "maxLength": 150 },
+        "verifiedAt": { "type": "string", "maxLength": 40 },
+        "submittedByUid": { "type": "string", "maxLength": 128 },
+        "submittedByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "posyanduId", "bulanKey", "tanggalKegiatan", "melayaniSemuaUsia", "kaderHadir", "clusters", "topikPenyuluhan", "statusPmt", "sumberDana", "catatanKendala", "status", "catatanAdmin", "createdAt", "updatedAt"]
+    },
+    "KunjunganRumahReport": {
+      "title": "KunjunganRumahReport",
+      "description": "Home visit activity report submitted by kader or admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "posyanduId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bulanKey": { "type": "string", "pattern": "^\\d{4}-\\d{2}$", "maxLength": 7 },
+        "tanggalKunjungan": { "type": "string", "maxLength": 20 },
+        "jumlahRumah": { "type": "number" },
+        "sasaranDikunjungi": { "type": "object" },
+        "tindakLanjut": { "type": "array" },
+        "catatan": { "type": "string", "maxLength": 1000 },
+        "fotoDataUrl": { "type": "string", "maxLength": 350000 },
+        "fotoLabel": { "type": "string", "maxLength": 200 },
+        "submittedByUid": { "type": "string", "maxLength": 128 },
+        "submittedByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "posyanduId", "bulanKey", "tanggalKunjungan", "jumlahRumah", "sasaranDikunjungi", "tindakLanjut", "createdAt", "updatedAt"]
+    },
+    "PhsFamilyRecord": {
+      "title": "PhsFamilyRecord",
+      "description": "Household Perilaku Hidup Sehat (PHS) survey record containing individual member indicators.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "posyanduId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bulanKey": { "type": "string", "pattern": "^\\d{4}-\\d{2}$", "maxLength": 7 },
+        "tanggalPendataan": { "type": "string", "maxLength": 20 },
+        "rt": { "type": "string", "maxLength": 10 },
+        "rw": { "type": "string", "maxLength": 10 },
+        "namaPosyandu": { "type": "string", "maxLength": 150 },
+        "desa": { "type": "string", "maxLength": 120 },
+        "kecamatan": { "type": "string", "maxLength": 100 },
+        "puskesmas": { "type": "string", "maxLength": 150 },
+        "nomorUrutKk": { "type": "string", "maxLength": 30 },
+        "namaKepalaKeluarga": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "anggotaRumahTangga": { "type": "array" },
+        "fotoDataUrl": { "type": "string", "maxLength": 350000 },
+        "fotoLabel": { "type": "string", "maxLength": 200 },
+        "submittedByUid": { "type": "string", "maxLength": 128 },
+        "submittedByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "posyanduId", "bulanKey", "tanggalPendataan", "rt", "rw", "namaPosyandu", "desa", "kecamatan", "puskesmas", "nomorUrutKk", "namaKepalaKeluarga", "anggotaRumahTangga", "createdAt", "updatedAt"]
+    },
+    "CustomFeature": {
+      "title": "CustomFeature",
+      "description": "Dynamic menu and form schema created by Admin (e.g., Penyuluhan Dalam/Luar Gedung, SMD/MMD, GERMAS).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "namaMenu": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "deskripsi": { "type": "string", "maxLength": 500 },
+        "targetRole": { "type": "string", "enum": ["admin", "kader", "semua"] },
+        "aktif": { "type": "boolean" },
+        "urutan": { "type": "number" },
+        "fields": { "type": "array" },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "namaMenu", "deskripsi", "targetRole", "aktif", "urutan", "fields", "createdAt", "updatedAt"]
+    },
+    "CustomFeatureRecord": {
+      "title": "CustomFeatureRecord",
+      "description": "Individual entry stored under a CustomFeature subcollection.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "posyanduId": { "type": "string", "maxLength": 128 },
+        "values": { "type": "object" },
+        "fotoDataUrl": { "type": "string", "maxLength": 350000 },
+        "fotoLabel": { "type": "string", "maxLength": 200 },
+        "submittedByUid": { "type": "string", "maxLength": 128 },
+        "submittedByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "values", "createdAt", "updatedAt"]
+    },
+    "AuditLogEntry": {
+      "title": "AuditLogEntry",
+      "description": "Admin audit trail log entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "timestamp": { "type": "string", "maxLength": 40 },
+        "actor": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "action": { "type": "string", "enum": ["TAMBAH", "UBAH", "HAPUS", "VERIFIKASI", "PENGATURAN"] },
+        "entity": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "timestamp", "actor", "action", "entity", "targetId", "summary", "updatedAt"]
+    },
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Internal app account entry (strictly admin-only access).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "minLength": 3, "maxLength": 60 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "accountType": { "type": "string", "enum": ["kader", "admin"] },
+        "passwordSha256": { "type": "string", "minLength": 16, "maxLength": 128 },
+        "aktif": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "username", "displayName", "accountType", "passwordSha256", "aktif", "createdAt", "updatedAt"]
+    },
+    "KaderDraft": {
+      "title": "KaderDraft",
+      "description": "In-progress Hari Buka report draft auto-saved when a kader starts filling the form.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "posyanduId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "step": { "type": "number" },
+        "tanggalKegiatan": { "type": "string", "maxLength": 20 },
+        "melayaniSemuaUsia": { "type": "boolean" },
+        "kaderHadir": { "type": "number" },
+        "clusters": { "type": "object" },
+        "topikPenyuluhan": { "type": "array" },
+        "statusPmt": { "type": "string", "enum": ["sesuai_standar", "belum_standar", "tidak_ada"] },
+        "sumberDana": { "type": "array" },
+        "catatanKendala": { "type": "string", "maxLength": 1000 },
+        "fotoDataUrl": { "type": "string", "maxLength": 350000 },
+        "fotoLabel": { "type": "string", "maxLength": 200 },
+        "editingReportId": { "type": "string", "maxLength": 128 },
+        "submittedByUid": { "type": "string", "maxLength": 128 },
+        "submittedByName": { "type": "string", "maxLength": 120 },
+        "savedAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "posyanduId", "step", "tanggalKegiatan", "kaderHadir", "clusters", "topikPenyuluhan", "sumberDana", "catatanKendala", "savedAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Verified Firebase Auth admin registry."
+    },
+    "/appSettings/{docId}": {
+      "schema": { "$ref": "#/entities/AppSettings" },
+      "description": "Global Puskesmas settings, master options, and menu ordering (docId: puskesmas)."
+    },
+    "/publicConfig/{docId}": {
+      "schema": { "$ref": "#/entities/PublicLoginConfig" },
+      "description": "Publicly readable pre-login display configuration (docId: login_display)."
+    },
+    "/posyandus/{posyanduId}": {
+      "schema": { "$ref": "#/entities/Posyandu" },
+      "description": "All 43 registered Posyandu records."
+    },
+    "/kaders/{kaderId}": {
+      "schema": { "$ref": "#/entities/KaderMember" },
+      "description": "All 245 registered Kader records."
+    },
+    "/hariBukaReports/{reportId}": {
+      "schema": { "$ref": "#/entities/HariBukaReport" },
+      "description": "Monthly Posyandu Hari Buka ILP reports."
+    },
+    "/kunjunganRumahReports/{visitId}": {
+      "schema": { "$ref": "#/entities/KunjunganRumahReport" },
+      "description": "Home visit activity reports."
+    },
+    "/phsRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/PhsFamilyRecord" },
+      "description": "Household Perilaku Hidup Sehat (PHS) survey records."
+    },
+    "/customFeatures/{featureId}": {
+      "schema": { "$ref": "#/entities/CustomFeature" },
+      "description": "Dynamic feature definitions (Promkes & custom menus)."
+    },
+    "/customFeatures/{featureId}/records/{recordId}": {
+      "schema": { "$ref": "#/entities/CustomFeatureRecord" },
+      "description": "Activity records belonging to a custom feature."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLogEntry" },
+      "description": "Admin audit trail log entries."
+    },
+    "/appAccounts/{accountId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Internal app account directory (strictly Admin-only)."
+    },
+    "/kaderDrafts/{draftId}": {
+      "schema": { "$ref": "#/entities/KaderDraft" },
+      "description": "In-progress Hari Buka drafts auto-saved by kaders while filling forms."
+    }
+  }
+}

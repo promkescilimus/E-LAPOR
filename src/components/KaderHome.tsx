@@ -1,17 +1,27 @@
 import {
+  AlertTriangle,
   CalendarCheck,
+  CheckCircle2,
   ChevronRight,
+  Cloud,
   Footprints,
+  HeartPulse,
   Home,
+  Layers,
+  LogIn,
+  LogOut,
   MessageSquareText,
   Plus,
   Users,
 } from 'lucide-react';
+import type { User } from 'firebase/auth';
 import type {
+  CustomFeature,
   HariBukaDraft,
   HariBukaReport,
   KaderMember,
   KunjunganRumahReport,
+  PhsFamilyRecord,
   Posyandu,
 } from '../types/posyandu';
 import {
@@ -26,27 +36,47 @@ import { StatusBadge } from './StatusBadge';
 interface KaderHomeProps {
   posyandus: Posyandu[];
   kaders: KaderMember[];
+  customFeatures?: CustomFeature[];
   activePosyanduId: string;
   activeBulanKey: string;
   onSelectPosyandu: (id: string) => void;
   hariBukaReports: HariBukaReport[];
   kunjunganRumahReports: KunjunganRumahReport[];
+  phsRecords?: PhsFamilyRecord[];
   draftHariBuka: Record<string, HariBukaDraft>;
   onStartHariBuka: () => void;
   onStartKunjunganRumah: () => void;
+  onStartPhs?: () => void;
+  onOpenCustomFeature?: (featureId: string) => void;
+  firebaseUser?: User | null;
+  firebaseAuthReady?: boolean;
+  firebaseCloudError?: string;
+  draftAutoSaveState?: 'idle' | 'saving' | 'saved' | 'error';
+  onGoogleSignIn?: () => Promise<void>;
+  onGoogleSignOut?: () => Promise<void>;
 }
 
 export function KaderHome({
   posyandus,
   kaders,
+  customFeatures = [],
   activePosyanduId,
   activeBulanKey,
   onSelectPosyandu,
   hariBukaReports,
   kunjunganRumahReports,
+  phsRecords = [],
   draftHariBuka,
   onStartHariBuka,
   onStartKunjunganRumah,
+  onStartPhs,
+  onOpenCustomFeature,
+  firebaseUser = null,
+  firebaseAuthReady = true,
+  firebaseCloudError = '',
+  draftAutoSaveState = 'idle',
+  onGoogleSignIn,
+  onGoogleSignOut,
 }: KaderHomeProps) {
   const activePosyandu =
     posyandus.find((p) => p.id === activePosyanduId) ?? posyandus[0];
@@ -77,6 +107,10 @@ export function KaderHome({
   const posyanduVisits = kunjunganRumahReports
     .filter((v) => v.posyanduId === activePosyandu.id)
     .sort((a, b) => b.tanggalKunjungan.localeCompare(a.tanggalKunjungan));
+
+  const posyanduPhsCount = phsRecords.filter(
+    (r) => r.posyanduId === activePosyandu.id
+  ).length;
 
   let primaryCtaTitle = '+ Lapor Kegiatan Hari Buka';
   let primaryCtaSub = 'Isi setelah Posyandu tutup';
@@ -132,6 +166,88 @@ export function KaderHome({
         </div>
       </div>
 
+      {/* Compact Firebase Auto-Sync Card */}
+      {onGoogleSignIn && firebaseAuthReady && (
+        <section
+          aria-label="Status Sinkronisasi Otomatis Firebase"
+          className={`flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between ${
+            firebaseUser
+              ? 'border-emerald-200 bg-emerald-50/70'
+              : 'border-teal-200 bg-teal-50/60'
+          }`}
+        >
+          <div className="flex items-start gap-3">
+            <div
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                firebaseUser
+                  ? 'bg-emerald-100 text-emerald-700'
+                  : 'bg-teal-100 text-teal-700'
+              }`}
+            >
+              {firebaseUser ? (
+                <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+              ) : (
+                <Cloud className="h-5 w-5" aria-hidden="true" />
+              )}
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-slate-900">
+                {firebaseUser
+                  ? 'Sinkronisasi Otomatis Firebase Aktif'
+                  : 'Hubungkan Firebase agar Otomatis Masuk ke Admin'}
+              </p>
+              <p className="mt-0.5 text-xs text-slate-600">
+                {firebaseUser ? (
+                  <>
+                    Terhubung sebagai <strong>{firebaseUser.email}</strong> ·
+                    Setiap pengisian &amp; draft otomatis dikirim ke Firebase dan
+                    tampil di Admin.
+                    {draftAutoSaveState === 'saving'
+                      ? ' (Menyimpan...)'
+                      : draftAutoSaveState === 'saved'
+                        ? ' (Tersimpan otomatis)'
+                        : ''}
+                  </>
+                ) : (
+                  'Masuk sekali dengan akun Google agar laporan, kunjungan rumah, PHS, dan draft langsung masuk ke Firebase & Admin.'
+                )}
+              </p>
+              {firebaseCloudError && (
+                <p
+                  role="alert"
+                  className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-rose-700"
+                >
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{firebaseCloudError}</span>
+                </p>
+              )}
+            </div>
+          </div>
+
+          {firebaseUser ? (
+            onGoogleSignOut && (
+              <button
+                type="button"
+                onClick={() => void onGoogleSignOut()}
+                className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-emerald-50 whitespace-nowrap"
+              >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                Putuskan
+              </button>
+            )
+          ) : (
+            <button
+              type="button"
+              onClick={() => void onGoogleSignIn()}
+              className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2 text-xs font-bold text-white hover:bg-teal-700 whitespace-nowrap"
+            >
+              <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+              Hubungkan Akun Google
+            </button>
+          )}
+        </section>
+      )}
+
       {/* Main 2-Column Responsive Layout */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
         {/* Left Column: Active Posyandu Card + 2 Big Action Buttons */}
@@ -175,13 +291,19 @@ export function KaderHome({
             <div className="mt-5 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4">
               <div>
                 <p className="text-sm text-slate-500">Total Sasaran Warga</p>
-                <p className="mt-0.5 text-xl font-bold text-slate-900 tabular-nums">
-                  {Object.values(activePosyandu.defaultSasaran).reduce(
-                    (a, b) => a + b,
-                    0
-                  )}{' '}
-                  <span className="text-sm font-normal text-slate-600">jiwa</span>
-                </p>
+                {(() => {
+                  const totalSasaran = Object.values(
+                    activePosyandu.defaultSasaran
+                  ).reduce((a, b) => a + b, 0);
+                  return (
+                    <p className="mt-0.5 text-xl font-bold text-slate-900 tabular-nums">
+                      {totalSasaran}{' '}
+                      <span className="text-sm font-normal text-slate-600">
+                        {totalSasaran === 0 ? 'jiwa (belum diisi)' : 'jiwa'}
+                      </span>
+                    </p>
+                  );
+                })()}
               </div>
               <div>
                 <p className="text-sm text-slate-500">Kunjungan Rumah Bulan Ini</p>
@@ -244,6 +366,71 @@ export function KaderHome({
                 aria-hidden="true"
               />
             </button>
+
+            {onStartPhs && (
+              <button
+                type="button"
+                onClick={onStartPhs}
+                className="group flex w-full min-h-[76px] items-center justify-between gap-4 rounded-2xl border-2 border-teal-200 bg-teal-50/70 px-5 py-4 text-left text-slate-900 transition-colors hover:border-teal-500 hover:bg-teal-50 active:bg-teal-100/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+              >
+                <div className="flex items-center gap-4">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white text-teal-700 border border-teal-200">
+                    <HeartPulse className="h-6 w-6" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <span className="block text-lg font-bold leading-snug text-teal-900">
+                      + Pendataan Perilaku Hidup Sehat
+                    </span>
+                    <span className="mt-0.5 block text-sm text-slate-600 tabular-nums">
+                      Catat data KK, ART &amp; indikator PHS sesuai umur ·{' '}
+                      <strong className="font-semibold text-teal-800">
+                        {posyanduPhsCount} KK terdata
+                      </strong>
+                    </span>
+                  </div>
+                </div>
+                <ChevronRight
+                  className="h-6 w-6 shrink-0 text-teal-700 transition-transform group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
+              </button>
+            )}
+
+            {/* Admin-added Custom Features visible to Kader */}
+            {onOpenCustomFeature &&
+              customFeatures
+                .filter(
+                  (f) =>
+                    f.aktif &&
+                    (f.targetRole === 'kader' || f.targetRole === 'semua')
+                )
+                .sort((a, b) => a.urutan - b.urutan)
+                .map((feat) => (
+                  <button
+                    key={feat.id}
+                    type="button"
+                    onClick={() => onOpenCustomFeature(feat.id)}
+                    className="group flex w-full min-h-[68px] items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 text-left text-slate-900 transition-colors hover:border-teal-500 hover:bg-teal-50/50"
+                  >
+                    <div className="flex items-center gap-4">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+                        <Layers className="h-5 w-5" aria-hidden="true" />
+                      </div>
+                      <div>
+                        <span className="block text-base font-bold text-slate-900">
+                          {feat.namaMenu}
+                        </span>
+                        <span className="mt-0.5 block text-xs text-slate-600">
+                          {feat.deskripsi}
+                        </span>
+                      </div>
+                    </div>
+                    <ChevronRight
+                      className="h-5 w-5 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-teal-700"
+                      aria-hidden="true"
+                    />
+                  </button>
+                ))}
           </section>
 
           {/* Registered Kaders Roster for Active Posyandu */}

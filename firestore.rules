@@ -1,0 +1,659 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isBootstrapAdmin() {
+      return isVerifiedEmail() && request.auth.token.email == 'sandyrianto22@gmail.com';
+    }
+    function isAdmin() {
+      return isBootstrapAdmin() || (
+        isVerifiedEmail() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+    function isOwnedExisting(data) {
+      return isVerifiedEmail()
+        && ('submittedByUid' in data)
+        && data.submittedByUid == request.auth.uid;
+    }
+    function isOwnedNewSubmission(data) {
+      return isVerifiedEmail()
+        && ('submittedByUid' in data)
+        && data.submittedByUid == request.auth.uid;
+    }
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+    function isValidStringList(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || val[0] is string);
+    }
+    function isValidMapList(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || val[0] is map);
+    }
+    function isValidBulanKey(val) {
+      return val is string && val.size() == 7 && val.matches('^\\d{4}-\\d{2}$');
+    }
+
+    // --- Validation Blueprints ---
+    function isValidAdminUser(data, docId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'updatedAt'])
+        && data.uid is string && data.uid == docId && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.updatedAt == request.time;
+    }
+
+    function isValidAppSettings(data) {
+      return data.keys().hasAll(['activePosyanduId', 'puskesmasSettings', 'masterOptions', 'builtinMenus', 'updatedAt'])
+        && data.keys().hasOnly(['activePosyanduId', 'puskesmasSettings', 'masterOptions', 'builtinMenus', 'updatedAt'])
+        && data.activePosyanduId is string && isValidId(data.activePosyanduId)
+        && data.puskesmasSettings is map
+        && data.masterOptions is map
+        && isValidMapList(data.builtinMenus, 20)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPublicLoginConfig(data) {
+      return data.keys().hasAll([
+          'namaAplikasi', 'teksTombolMasuk', 'tampilkanGrafikCapaian', 'defaultPeriodeGrafik',
+          'labelBagianGrafik', 'tampilkanKpiPublik', 'tampilkanGaleriDokumentasi',
+          'hiddenActivityIds', 'tampilkanPengumuman', 'pengumumanList',
+          'judulFormLogin', 'subjudulFormLogin', 'teksTombolSubmit',
+          'tampilkanPanelInfo', 'labelKickerInfo', 'judulPanelInfo',
+          'deskripsiPanelInfo', 'gambarInfoDataUrl', 'gambarInfoLabel',
+          'captionGambarInfo', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'namaAplikasi', 'teksTombolMasuk', 'tampilkanGrafikCapaian', 'defaultPeriodeGrafik',
+          'labelBagianGrafik', 'tampilkanKpiPublik', 'tampilkanGaleriDokumentasi',
+          'hiddenActivityIds', 'tampilkanPengumuman', 'pengumumanList',
+          'judulFormLogin', 'subjudulFormLogin', 'teksTombolSubmit',
+          'tampilkanPanelInfo', 'labelKickerInfo', 'judulPanelInfo',
+          'deskripsiPanelInfo', 'gambarInfoDataUrl', 'gambarInfoLabel',
+          'captionGambarInfo', 'updatedAt'
+        ])
+        && data.namaAplikasi is string && data.namaAplikasi.size() >= 1 && data.namaAplikasi.size() <= 120
+        && data.teksTombolMasuk is string && data.teksTombolMasuk.size() >= 1 && data.teksTombolMasuk.size() <= 60
+        && data.tampilkanGrafikCapaian is bool
+        && data.defaultPeriodeGrafik in ['bulan', 'triwulan', 'semester', 'tahun']
+        && data.labelBagianGrafik is string && data.labelBagianGrafik.size() >= 1 && data.labelBagianGrafik.size() <= 160
+        && data.tampilkanKpiPublik is bool
+        && data.tampilkanGaleriDokumentasi is bool
+        && isValidStringList(data.hiddenActivityIds, 50)
+        && data.tampilkanPengumuman is bool
+        && isValidMapList(data.pengumumanList, 50)
+        && data.judulFormLogin is string && data.judulFormLogin.size() >= 1 && data.judulFormLogin.size() <= 120
+        && data.subjudulFormLogin is string && data.subjudulFormLogin.size() <= 300
+        && data.teksTombolSubmit is string && data.teksTombolSubmit.size() >= 1 && data.teksTombolSubmit.size() <= 60
+        && data.tampilkanPanelInfo is bool
+        && data.labelKickerInfo is string && data.labelKickerInfo.size() <= 120
+        && data.judulPanelInfo is string && data.judulPanelInfo.size() >= 1 && data.judulPanelInfo.size() <= 160
+        && data.deskripsiPanelInfo is string && data.deskripsiPanelInfo.size() <= 600
+        && data.gambarInfoDataUrl is string && data.gambarInfoDataUrl.size() <= 350000
+        && data.gambarInfoLabel is string && data.gambarInfoLabel.size() <= 200
+        && data.captionGambarInfo is string && data.captionGambarInfo.size() <= 200
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPosyandu(data, docId) {
+      return data.keys().hasAll([
+          'id', 'nomorUrut', 'nama', 'desa', 'statusKriteria', 'strata',
+          'jumlahKaderTerdaftar', 'namaKetuaKader', 'defaultSasaran', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'nomorUrut', 'nama', 'desa', 'kecamatan', 'kabupaten', 'provinsi',
+          'puskesmas', 'noRegPuskesmas', 'statusKriteria', 'strata',
+          'jumlahKaderTerdaftar', 'namaKetuaKader', 'defaultSasaran', 'updatedAt'
+        ])
+        && data.id is string && data.id == docId && isValidId(data.id)
+        && data.nomorUrut is number && data.nomorUrut >= 1 && data.nomorUrut <= 10000
+        && data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 150
+        && data.desa is string && data.desa.size() >= 1 && data.desa.size() <= 120
+        && isOptionalString(data, 'kecamatan', 100)
+        && isOptionalString(data, 'kabupaten', 100)
+        && isOptionalString(data, 'provinsi', 100)
+        && isOptionalString(data, 'puskesmas', 150)
+        && isOptionalString(data, 'noRegPuskesmas', 40)
+        && data.statusKriteria in ['MEMENUHI', 'BELUM MEMENUHI']
+        && data.strata in ['Purwa', 'Madya', 'Utama']
+        && data.jumlahKaderTerdaftar is number && data.jumlahKaderTerdaftar >= 0 && data.jumlahKaderTerdaftar <= 500
+        && data.namaKetuaKader is string && data.namaKetuaKader.size() <= 120
+        && data.defaultSasaran is map
+        && data.updatedAt == request.time;
+    }
+
+    function isValidKaderMember(data, docId) {
+      return data.keys().hasAll([
+          'id', 'nomorUrut', 'nama', 'jenisKelamin', 'posyanduId', 'desa',
+          'tingkatan', 'pelatihan25Keterampilan', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'nomorUrut', 'nama', 'usia', 'jenisKelamin', 'posyanduId', 'desa',
+          'tingkatan', 'pelatihan25Keterampilan', 'updatedAt'
+        ])
+        && data.id is string && data.id == docId && isValidId(data.id)
+        && data.nomorUrut is number && data.nomorUrut >= 1 && data.nomorUrut <= 50000
+        && data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 150
+        && (!('usia' in data) || data.usia == null || (data.usia is number && data.usia >= 0 && data.usia <= 130))
+        && data.jenisKelamin in ['P', 'L']
+        && data.posyanduId is string && isValidId(data.posyanduId)
+        && data.desa is string && data.desa.size() >= 1 && data.desa.size() <= 120
+        && data.tingkatan in ['UTAMA', 'MADYA', 'PURWA', 'BELUM ADA STATUS']
+        && data.pelatihan25Keterampilan is bool
+        && data.updatedAt == request.time;
+    }
+
+    function isValidHariBukaReport(data, docId) {
+      return data.keys().hasAll([
+          'id', 'posyanduId', 'bulanKey', 'tanggalKegiatan', 'melayaniSemuaUsia',
+          'kaderHadir', 'clusters', 'topikPenyuluhan', 'statusPmt', 'sumberDana',
+          'catatanKendala', 'status', 'catatanAdmin', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'posyanduId', 'bulanKey', 'tanggalKegiatan', 'melayaniSemuaUsia',
+          'kaderHadir', 'clusters', 'topikPenyuluhan', 'statusPmt', 'sumberDana',
+          'catatanKendala', 'fotoDataUrl', 'fotoLabel', 'status', 'catatanAdmin',
+          'namaVerifikator', 'verifiedAt', 'submittedByUid', 'submittedByName',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == docId && isValidId(data.id)
+        && data.posyanduId is string && isValidId(data.posyanduId)
+        && isValidBulanKey(data.bulanKey)
+        && data.tanggalKegiatan is string && data.tanggalKegiatan.size() <= 20
+        && data.melayaniSemuaUsia is bool
+        && data.kaderHadir is number && data.kaderHadir >= 0 && data.kaderHadir <= 200
+        && data.clusters is map
+        && isValidStringList(data.topikPenyuluhan, 30)
+        && data.statusPmt in ['sesuai_standar', 'belum_standar', 'tidak_ada']
+        && isValidStringList(data.sumberDana, 20)
+        && data.catatanKendala is string && data.catatanKendala.size() <= 1000
+        && isOptionalString(data, 'fotoDataUrl', 350000)
+        && isOptionalString(data, 'fotoLabel', 200)
+        && data.status in ['Menunggu Verifikasi', 'Sudah Diverifikasi', 'Perlu Revisi']
+        && data.catatanAdmin is string && data.catatanAdmin.size() <= 1000
+        && isOptionalString(data, 'namaVerifikator', 150)
+        && isOptionalString(data, 'verifiedAt', 40)
+        && isOptionalString(data, 'submittedByUid', 128)
+        && isOptionalString(data, 'submittedByName', 120)
+        && data.createdAt is string && data.createdAt.size() <= 40
+        && data.updatedAt == request.time;
+    }
+
+    function isValidKaderDraft(data, docId) {
+      return data.keys().hasAll([
+          'id', 'posyanduId', 'step', 'tanggalKegiatan', 'melayaniSemuaUsia',
+          'kaderHadir', 'clusters', 'topikPenyuluhan', 'statusPmt', 'sumberDana',
+          'catatanKendala', 'savedAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'posyanduId', 'step', 'tanggalKegiatan', 'melayaniSemuaUsia',
+          'kaderHadir', 'clusters', 'topikPenyuluhan', 'statusPmt', 'sumberDana',
+          'catatanKendala', 'fotoDataUrl', 'fotoLabel', 'editingReportId',
+          'submittedByUid', 'submittedByName', 'savedAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == docId && isValidId(data.id)
+        && data.posyanduId is string && isValidId(data.posyanduId)
+        && data.step is number && data.step >= 1 && data.step <= 4
+        && data.tanggalKegiatan is string && data.tanggalKegiatan.size() <= 20
+        && (data.melayaniSemuaUsia == null || data.melayaniSemuaUsia is bool)
+        && data.kaderHadir is number && data.kaderHadir >= 0 && data.kaderHadir <= 200
+        && data.clusters is map
+        && isValidStringList(data.topikPenyuluhan, 30)
+        && (data.statusPmt == null || data.statusPmt in ['sesuai_standar', 'belum_standar', 'tidak_ada'])
+        && isValidStringList(data.sumberDana, 20)
+        && data.catatanKendala is string && data.catatanKendala.size() <= 1000
+        && isOptionalString(data, 'fotoDataUrl', 350000)
+        && isOptionalString(data, 'fotoLabel', 200)
+        && isOptionalString(data, 'editingReportId', 128)
+        && isOptionalString(data, 'submittedByUid', 128)
+        && isOptionalString(data, 'submittedByName', 120)
+        && data.savedAt is string && data.savedAt.size() <= 40
+        && data.updatedAt == request.time;
+    }
+
+    function isValidKunjunganRumahReport(data, docId) {
+      return data.keys().hasAll([
+          'id', 'posyanduId', 'bulanKey', 'tanggalKunjungan', 'jumlahRumah',
+          'sasaranDikunjungi', 'tindakLanjut', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'posyanduId', 'bulanKey', 'tanggalKunjungan', 'jumlahRumah',
+          'sasaranDikunjungi', 'tindakLanjut', 'catatan', 'fotoDataUrl',
+          'fotoLabel', 'submittedByUid', 'submittedByName', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == docId && isValidId(data.id)
+        && data.posyanduId is string && isValidId(data.posyanduId)
+        && isValidBulanKey(data.bulanKey)
+        && data.tanggalKunjungan is string && data.tanggalKunjungan.size() <= 20
+        && data.jumlahRumah is number && data.jumlahRumah >= 0 && data.jumlahRumah <= 10000
+        && data.sasaranDikunjungi is map
+        && isValidStringList(data.tindakLanjut, 30)
+        && isOptionalString(data, 'catatan', 1000)
+        && isOptionalString(data, 'fotoDataUrl', 350000)
+        && isOptionalString(data, 'fotoLabel', 200)
+        && isOptionalString(data, 'submittedByUid', 128)
+        && isOptionalString(data, 'submittedByName', 120)
+        && data.createdAt is string && data.createdAt.size() <= 40
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPhsFamilyRecord(data, docId) {
+      return data.keys().hasAll([
+          'id', 'posyanduId', 'bulanKey', 'tanggalPendataan', 'rt', 'rw',
+          'namaPosyandu', 'desa', 'kecamatan', 'puskesmas', 'nomorUrutKk',
+          'namaKepalaKeluarga', 'anggotaRumahTangga', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'posyanduId', 'bulanKey', 'tanggalPendataan', 'rt', 'rw',
+          'namaPosyandu', 'desa', 'kecamatan', 'puskesmas', 'nomorUrutKk',
+          'namaKepalaKeluarga', 'anggotaRumahTangga', 'fotoDataUrl',
+          'fotoLabel', 'submittedByUid', 'submittedByName', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == docId && isValidId(data.id)
+        && data.posyanduId is string && isValidId(data.posyanduId)
+        && isValidBulanKey(data.bulanKey)
+        && data.tanggalPendataan is string && data.tanggalPendataan.size() <= 20
+        && data.rt is string && data.rt.size() <= 10
+        && data.rw is string && data.rw.size() <= 10
+        && data.namaPosyandu is string && data.namaPosyandu.size() <= 150
+        && data.desa is string && data.desa.size() <= 120
+        && data.kecamatan is string && data.kecamatan.size() <= 100
+        && data.puskesmas is string && data.puskesmas.size() <= 150
+        && data.nomorUrutKk is string && data.nomorUrutKk.size() <= 30
+        && data.namaKepalaKeluarga is string && data.namaKepalaKeluarga.size() >= 1 && data.namaKepalaKeluarga.size() <= 150
+        && isValidMapList(data.anggotaRumahTangga, 30)
+        && isOptionalString(data, 'fotoDataUrl', 350000)
+        && isOptionalString(data, 'fotoLabel', 200)
+        && isOptionalString(data, 'submittedByUid', 128)
+        && isOptionalString(data, 'submittedByName', 120)
+        && data.createdAt is string && data.createdAt.size() <= 40
+        && data.updatedAt == request.time;
+    }
+
+    function isValidCustomFeature(data, docId) {
+      return data.keys().hasAll([
+          'id', 'namaMenu', 'deskripsi', 'targetRole', 'aktif', 'urutan',
+          'fields', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'namaMenu', 'deskripsi', 'targetRole', 'aktif', 'urutan',
+          'fields', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == docId && isValidId(data.id)
+        && data.namaMenu is string && data.namaMenu.size() >= 1 && data.namaMenu.size() <= 120
+        && data.deskripsi is string && data.deskripsi.size() <= 500
+        && data.targetRole in ['admin', 'kader', 'semua']
+        && data.aktif is bool
+        && data.urutan is number && data.urutan >= 0 && data.urutan <= 500
+        && isValidMapList(data.fields, 40)
+        && data.createdAt is string && data.createdAt.size() <= 40
+        && data.updatedAt == request.time;
+    }
+
+    function isValidCustomFeatureRecord(data, docId) {
+      return data.keys().hasAll(['id', 'values', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'posyanduId', 'values', 'fotoDataUrl', 'fotoLabel',
+          'submittedByUid', 'submittedByName', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == docId && isValidId(data.id)
+        && isOptionalString(data, 'posyanduId', 128)
+        && data.values is map
+        && isOptionalString(data, 'fotoDataUrl', 350000)
+        && isOptionalString(data, 'fotoLabel', 200)
+        && isOptionalString(data, 'submittedByUid', 128)
+        && isOptionalString(data, 'submittedByName', 120)
+        && data.createdAt is string && data.createdAt.size() <= 40
+        && data.updatedAt == request.time;
+    }
+
+    function isValidAuditLogEntry(data, docId) {
+      return data.keys().hasAll([
+          'id', 'timestamp', 'actor', 'action', 'entity', 'targetId', 'summary', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'timestamp', 'actor', 'action', 'entity', 'targetId', 'summary', 'updatedAt'
+        ])
+        && data.id is string && data.id == docId && isValidId(data.id)
+        && data.timestamp is string && data.timestamp.size() <= 40
+        && data.actor is string && data.actor.size() >= 1 && data.actor.size() <= 100
+        && data.action in ['TAMBAH', 'UBAH', 'HAPUS', 'VERIFIKASI', 'PENGATURAN']
+        && data.entity is string && data.entity.size() >= 1 && data.entity.size() <= 60
+        && data.targetId is string && data.targetId.size() <= 128
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 500
+        && data.updatedAt == request.time;
+    }
+
+    function isValidUserAccount(data, docId) {
+      return data.keys().hasAll([
+          'id', 'username', 'displayName', 'accountType', 'passwordSha256',
+          'aktif', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'username', 'displayName', 'accountType', 'passwordSha256',
+          'aktif', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == docId && isValidId(data.id)
+        && data.username is string && data.username.size() >= 3 && data.username.size() <= 60
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.accountType in ['kader', 'admin']
+        && data.passwordSha256 is string && data.passwordSha256.size() >= 16 && data.passwordSha256.size() <= 128
+        && data.aktif is bool
+        && data.createdAt is string && data.createdAt.size() <= 40
+        && data.updatedAt == request.time;
+    }
+
+    // --- Collection Rules ---
+
+    // Admin Registry
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && ((isSignedIn() && request.auth.uid == adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(adminUid) && isValidAdminUser(incoming(), adminUid);
+      allow update: if isAdmin() && isValidId(adminUid) && isValidAdminUser(incoming(), adminUid)
+        && incoming().uid == existing().uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(adminUid);
+    }
+
+    // Global App Settings (Puskesmas, Master Options, Built-in Menu Config)
+    match /appSettings/{docId} {
+      allow get: if isValidId(docId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(docId) && isValidAppSettings(incoming());
+      allow update: if isAdmin() && isValidId(docId) && isValidAppSettings(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'activePosyanduId', 'puskesmasSettings', 'masterOptions', 'builtinMenus', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+
+    // Public Non-PII Pre-Login Display Configuration
+    match /publicConfig/{docId} {
+      allow get: if isValidId(docId) && docId == 'login_display';
+      allow create: if isAdmin() && isValidId(docId) && docId == 'login_display' && isValidPublicLoginConfig(incoming());
+      allow update: if isAdmin() && isValidId(docId) && docId == 'login_display' && isValidPublicLoginConfig(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'namaAplikasi', 'teksTombolMasuk', 'tampilkanGrafikCapaian', 'defaultPeriodeGrafik',
+          'labelBagianGrafik', 'tampilkanKpiPublik', 'tampilkanGaleriDokumentasi',
+          'hiddenActivityIds', 'tampilkanPengumuman', 'pengumumanList',
+          'judulFormLogin', 'subjudulFormLogin', 'teksTombolSubmit',
+          'tampilkanPanelInfo', 'labelKickerInfo', 'judulPanelInfo',
+          'deskripsiPanelInfo', 'gambarInfoDataUrl', 'gambarInfoLabel',
+          'captionGambarInfo', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(docId) && docId == 'login_display';
+    }
+
+    // Posyandu Master Data
+    match /posyandus/{posyanduId} {
+      allow get: if isValidId(posyanduId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(posyanduId) && isValidPosyandu(incoming(), posyanduId);
+      allow update: if isAdmin() && isValidId(posyanduId) && isValidPosyandu(incoming(), posyanduId)
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'nomorUrut', 'nama', 'desa', 'kecamatan', 'kabupaten', 'provinsi',
+          'puskesmas', 'noRegPuskesmas', 'statusKriteria', 'strata',
+          'jumlahKaderTerdaftar', 'namaKetuaKader', 'defaultSasaran', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(posyanduId);
+    }
+
+    // Kader Directory (Contains PII — strictly Admin only)
+    match /kaders/{kaderId} {
+      allow get: if isValidId(kaderId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(kaderId) && isValidKaderMember(incoming(), kaderId);
+      allow update: if isAdmin() && isValidId(kaderId) && isValidKaderMember(incoming(), kaderId)
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'nomorUrut', 'nama', 'usia', 'jenisKelamin', 'posyanduId', 'desa',
+          'tingkatan', 'pelatihan25Keterampilan', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(kaderId);
+    }
+
+    // Hari Buka Reports (Tiered: Admin full access, verified Kader can create/update/read own unverified reports)
+    match /hariBukaReports/{reportId} {
+      allow get: if isValidId(reportId) && (isAdmin() || isOwnedExisting(existing()));
+      allow list: if isAdmin() || isOwnedExisting(existing());
+      allow create: if isValidId(reportId) && isValidHariBukaReport(incoming(), reportId) && (
+        isAdmin() || (
+          isOwnedNewSubmission(incoming())
+          && incoming().status == 'Menunggu Verifikasi'
+          && incoming().catatanAdmin == ''
+          && !('namaVerifikator' in incoming())
+          && !('verifiedAt' in incoming())
+        )
+      );
+      allow update: if isValidId(reportId) && isValidHariBukaReport(incoming(), reportId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && (
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'posyanduId', 'bulanKey', 'tanggalKegiatan', 'melayaniSemuaUsia',
+              'kaderHadir', 'clusters', 'topikPenyuluhan', 'statusPmt', 'sumberDana',
+              'catatanKendala', 'fotoDataUrl', 'fotoLabel', 'status', 'catatanAdmin',
+              'namaVerifikator', 'verifiedAt', 'submittedByUid', 'submittedByName', 'updatedAt'
+            ])
+          ) || (
+            isOwnedExisting(existing())
+            && existing().status != 'Sudah Diverifikasi'
+            && incoming().submittedByUid == existing().submittedByUid
+            && incoming().status == 'Menunggu Verifikasi'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'posyanduId', 'bulanKey', 'tanggalKegiatan', 'melayaniSemuaUsia',
+              'kaderHadir', 'clusters', 'topikPenyuluhan', 'statusPmt', 'sumberDana',
+              'catatanKendala', 'fotoDataUrl', 'fotoLabel', 'status',
+              'submittedByName', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(reportId);
+    }
+
+    // In-Progress Kader Drafts (Auto-saved when Kader starts filling Hari Buka form)
+    match /kaderDrafts/{draftId} {
+      allow get: if isValidId(draftId) && (isAdmin() || isOwnedExisting(existing()));
+      allow list: if isAdmin() || isOwnedExisting(existing());
+      allow create: if isValidId(draftId) && isValidKaderDraft(incoming(), draftId) && (
+        isAdmin() || isOwnedNewSubmission(incoming())
+      );
+      allow update: if isValidId(draftId) && isValidKaderDraft(incoming(), draftId)
+        && incoming().id == existing().id
+        && (
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'posyanduId', 'step', 'tanggalKegiatan', 'melayaniSemuaUsia',
+              'kaderHadir', 'clusters', 'topikPenyuluhan', 'statusPmt', 'sumberDana',
+              'catatanKendala', 'fotoDataUrl', 'fotoLabel', 'editingReportId',
+              'submittedByUid', 'submittedByName', 'savedAt', 'updatedAt'
+            ])
+          ) || (
+            isOwnedExisting(existing())
+            && incoming().submittedByUid == existing().submittedByUid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'posyanduId', 'step', 'tanggalKegiatan', 'melayaniSemuaUsia',
+              'kaderHadir', 'clusters', 'topikPenyuluhan', 'statusPmt', 'sumberDana',
+              'catatanKendala', 'fotoDataUrl', 'fotoLabel', 'editingReportId',
+              'submittedByName', 'savedAt', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(draftId) && (isAdmin() || isOwnedExisting(existing()));
+    }
+
+    // Kunjungan Rumah Reports
+    match /kunjunganRumahReports/{visitId} {
+      allow get: if isValidId(visitId) && (isAdmin() || isOwnedExisting(existing()));
+      allow list: if isAdmin() || isOwnedExisting(existing());
+      allow create: if isValidId(visitId) && isValidKunjunganRumahReport(incoming(), visitId) && (
+        isAdmin() || isOwnedNewSubmission(incoming())
+      );
+      allow update: if isValidId(visitId) && isValidKunjunganRumahReport(incoming(), visitId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && (
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'posyanduId', 'bulanKey', 'tanggalKunjungan', 'jumlahRumah',
+              'sasaranDikunjungi', 'tindakLanjut', 'catatan', 'fotoDataUrl',
+              'fotoLabel', 'submittedByUid', 'submittedByName', 'updatedAt'
+            ])
+          ) || (
+            isOwnedExisting(existing())
+            && incoming().submittedByUid == existing().submittedByUid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'posyanduId', 'bulanKey', 'tanggalKunjungan', 'jumlahRumah',
+              'sasaranDikunjungi', 'tindakLanjut', 'catatan', 'fotoDataUrl',
+              'fotoLabel', 'submittedByName', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(visitId);
+    }
+
+    // PHS Family Health Records (Sensitive PII — Admin sees all, verified Kader strictly sees/writes only their own)
+    match /phsRecords/{recordId} {
+      allow get: if isValidId(recordId) && (isAdmin() || isOwnedExisting(existing()));
+      allow list: if isAdmin() || isOwnedExisting(existing());
+      allow create: if isValidId(recordId) && isValidPhsFamilyRecord(incoming(), recordId) && (
+        isAdmin() || isOwnedNewSubmission(incoming())
+      );
+      allow update: if isValidId(recordId) && isValidPhsFamilyRecord(incoming(), recordId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && (
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'posyanduId', 'bulanKey', 'tanggalPendataan', 'rt', 'rw',
+              'namaPosyandu', 'desa', 'kecamatan', 'puskesmas', 'nomorUrutKk',
+              'namaKepalaKeluarga', 'anggotaRumahTangga', 'fotoDataUrl',
+              'fotoLabel', 'submittedByUid', 'submittedByName', 'updatedAt'
+            ])
+          ) || (
+            isOwnedExisting(existing())
+            && incoming().submittedByUid == existing().submittedByUid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'posyanduId', 'bulanKey', 'tanggalPendataan', 'rt', 'rw',
+              'namaPosyandu', 'desa', 'kecamatan', 'puskesmas', 'nomorUrutKk',
+              'namaKepalaKeluarga', 'anggotaRumahTangga', 'fotoDataUrl',
+              'fotoLabel', 'submittedByName', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(recordId) && (isAdmin() || isOwnedExisting(existing()));
+    }
+
+    // Custom Features & Promkes Menus
+    match /customFeatures/{featureId} {
+      allow get: if isValidId(featureId) && (
+        isAdmin() || (isVerifiedEmail() && existing().aktif == true && existing().targetRole in ['kader', 'semua'])
+      );
+      allow list: if isAdmin() || (
+        isVerifiedEmail() && existing().aktif == true && existing().targetRole in ['kader', 'semua']
+      );
+      allow create: if isAdmin() && isValidId(featureId) && isValidCustomFeature(incoming(), featureId);
+      allow update: if isAdmin() && isValidId(featureId) && isValidCustomFeature(incoming(), featureId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'namaMenu', 'deskripsi', 'targetRole', 'aktif', 'urutan', 'fields', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(featureId);
+
+      // Subcollection for Feature Records (Master Gate pattern)
+      match /records/{recordId} {
+        allow get: if isValidId(featureId) && isValidId(recordId) && (isAdmin() || isOwnedExisting(existing()));
+        allow list: if isValidId(featureId) && (isAdmin() || isOwnedExisting(existing()));
+        allow create: if isValidId(featureId) && isValidId(recordId)
+          && isValidCustomFeatureRecord(incoming(), recordId)
+          && (
+            (
+              isAdmin()
+              && existsAfter(/databases/$(database)/documents/customFeatures/$(featureId))
+            ) || (
+              isOwnedNewSubmission(incoming())
+              && get(/databases/$(database)/documents/customFeatures/$(featureId)).data.aktif == true
+              && get(/databases/$(database)/documents/customFeatures/$(featureId)).data.targetRole in ['kader', 'semua']
+            )
+          );
+        allow update: if isValidId(featureId) && isValidId(recordId)
+          && isValidCustomFeatureRecord(incoming(), recordId)
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && (
+            (
+              isAdmin()
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'posyanduId', 'values', 'fotoDataUrl', 'fotoLabel',
+                'submittedByUid', 'submittedByName', 'updatedAt'
+              ])
+            ) || (
+              isOwnedExisting(existing())
+              && incoming().submittedByUid == existing().submittedByUid
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'posyanduId', 'values', 'fotoDataUrl', 'fotoLabel',
+                'submittedByName', 'updatedAt'
+              ])
+            )
+          );
+        allow delete: if isValidId(featureId) && isValidId(recordId) && (isAdmin() || isOwnedExisting(existing()));
+      }
+    }
+
+    // Audit Logs
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(logId) && isValidAuditLogEntry(incoming(), logId);
+      allow update: if isAdmin() && isValidId(logId) && isValidAuditLogEntry(incoming(), logId)
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'timestamp', 'actor', 'action', 'entity', 'targetId', 'summary', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(logId);
+    }
+
+    // Internal App Accounts (Strictly Admin only)
+    match /appAccounts/{accountId} {
+      allow get: if isValidId(accountId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(accountId) && isValidUserAccount(incoming(), accountId);
+      allow update: if isAdmin() && isValidId(accountId) && isValidUserAccount(incoming(), accountId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'username', 'displayName', 'accountType', 'passwordSha256', 'aktif', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(accountId);
+    }
+  }
+}

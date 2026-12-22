@@ -232,6 +232,20 @@ export function getInitialSasaranForPosyandu(
   posyandu: Posyandu,
   reports: HariBukaReport[]
 ): Record<ClusterKey, ClusterMetrics> {
+  const defaultTotal = CLUSTER_KEYS.reduce(
+    (sum, key) => sum + (posyandu.defaultSasaran[key] ?? 0),
+    0
+  );
+  if (defaultTotal === 0) {
+    return {
+      bayi_balita: { sasaran: 0, hadir: 0, dirujuk: 0 },
+      ibu_hamil: { sasaran: 0, hadir: 0, dirujuk: 0 },
+      remaja: { sasaran: 0, hadir: 0, dirujuk: 0 },
+      usia_produktif: { sasaran: 0, hadir: 0, dirujuk: 0 },
+      lansia: { sasaran: 0, hadir: 0, dirujuk: 0 },
+    };
+  }
+
   const sorted = reports
     .filter((r) => r.posyanduId === posyandu.id)
     .sort((a, b) => b.bulanKey.localeCompare(a.bulanKey));
@@ -240,28 +254,30 @@ export function getInitialSasaranForPosyandu(
 
   return {
     bayi_balita: {
-      sasaran: source?.bayi_balita.sasaran ?? posyandu.defaultSasaran.bayi_balita,
+      sasaran: posyandu.defaultSasaran.bayi_balita || source?.bayi_balita.sasaran || 0,
       hadir: 0,
       dirujuk: 0,
     },
     ibu_hamil: {
-      sasaran: source?.ibu_hamil.sasaran ?? posyandu.defaultSasaran.ibu_hamil,
+      sasaran: posyandu.defaultSasaran.ibu_hamil || source?.ibu_hamil.sasaran || 0,
       hadir: 0,
       dirujuk: 0,
     },
     remaja: {
-      sasaran: source?.remaja.sasaran ?? posyandu.defaultSasaran.remaja,
+      sasaran: posyandu.defaultSasaran.remaja || source?.remaja.sasaran || 0,
       hadir: 0,
       dirujuk: 0,
     },
     usia_produktif: {
       sasaran:
-        source?.usia_produktif.sasaran ?? posyandu.defaultSasaran.usia_produktif,
+        posyandu.defaultSasaran.usia_produktif ||
+        source?.usia_produktif.sasaran ||
+        0,
       hadir: 0,
       dirujuk: 0,
     },
     lansia: {
-      sasaran: source?.lansia.sasaran ?? posyandu.defaultSasaran.lansia,
+      sasaran: posyandu.defaultSasaran.lansia || source?.lansia.sasaran || 0,
       hadir: 0,
       dirujuk: 0,
     },

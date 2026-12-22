@@ -6,6 +6,7 @@ import {
   computeKaderCapacitySummary,
   formatMicrositeCsv,
   formatMicrositeTsv,
+  getInitialSasaranForPosyandu,
   getPosyanduCurrentStatus,
   mapReportsToMicrositeRows,
   validateAllClusters,
@@ -154,4 +155,41 @@ test('Microsite export formats CSV and TSV for all 43 Posyandu', () => {
   assert.ok(csv.includes('PYD Teratai 2-CILIMUS'));
   assert.equal(tsv.split('\n').length, 44);
 });
+
+test('all 43 seeded Posyandu start with zeroed sasaran for kader input', () => {
+  const { posyandus, hariBukaReports } = INITIAL_SEED_STATE;
+  for (const p of posyandus) {
+    assert.equal(p.defaultSasaran.bayi_balita, 0);
+    assert.equal(p.defaultSasaran.ibu_hamil, 0);
+    assert.equal(p.defaultSasaran.remaja, 0);
+    assert.equal(p.defaultSasaran.usia_produktif, 0);
+    assert.equal(p.defaultSasaran.lansia, 0);
+  }
+
+  // Even if a historical report exists (melati 1 pyd-23), empty defaultSasaran starts at 0
+  const melati1 = posyandus.find((p) => p.id === 'pyd-23');
+  assert.ok(melati1);
+  const initial = getInitialSasaranForPosyandu(melati1, hariBukaReports);
+  assert.equal(initial.bayi_balita.sasaran, 0);
+  assert.equal(initial.ibu_hamil.sasaran, 0);
+  assert.equal(initial.remaja.sasaran, 0);
+  assert.equal(initial.usia_produktif.sasaran, 0);
+  assert.equal(initial.lansia.sasaran, 0);
+
+  // Once kader fills defaultSasaran, it prefills automatically
+  const filled = {
+    ...melati1,
+    defaultSasaran: {
+      bayi_balita: 25,
+      ibu_hamil: 5,
+      remaja: 18,
+      usia_produktif: 40,
+      lansia: 20,
+    },
+  };
+  const prefilled = getInitialSasaranForPosyandu(filled, []);
+  assert.equal(prefilled.bayi_balita.sasaran, 25);
+  assert.equal(prefilled.lansia.sasaran, 20);
+});
+
 

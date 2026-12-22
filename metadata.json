@@ -1,6 +1,10 @@
 {
   "name": "E-Lapor Posyandu Digital",
   "description": "Aplikasi pelaporan kegiatan kader Posyandu Puskesmas berbasis Integrasi Layanan Primer (ILP) yang selaras dengan variabel Microsite Promkes Kemenkes.",
-  "requestFramePermissions": ["camera"],
-  "majorCapabilities": []
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }
