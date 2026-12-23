@@ -370,10 +370,11 @@ export async function downloadAllStateFromFirestore(
   const customFeatures: CustomFeature[] = await Promise.all(
     rawFeatures.map(async (feat) => {
       const featId = sanitizeDocId(feat.id, 'feat');
-      const records = await safeGetDocs<CustomFeatureRecord>(
+      const rawRecords = await safeGetDocs<Record<string, unknown>>(
         `customFeatures/${featId}/records`,
         500
       );
+      const records = normalizeRemoteFeatureRecords(rawRecords);
       return {
         ...feat,
         records: records.sort((a, b) =>
@@ -386,17 +387,6 @@ export async function downloadAllStateFromFirestore(
       };
     })
   );
-
-  const normalizeUpdatedAt = <T extends { updatedAt?: unknown }>(
-    items: T[]
-  ): (T & { updatedAt: string })[] =>
-    items.map((item) => ({
-      ...item,
-      updatedAt:
-        typeof item.updatedAt === 'string'
-          ? item.updatedAt
-          : new Date().toISOString(),
-    }));
 
   return {
     ...fallbackState,
@@ -422,15 +412,21 @@ export async function downloadAllStateFromFirestore(
         : fallbackState.kaders,
     hariBukaReports:
       hariBukaReports.length > 0
-        ? normalizeUpdatedAt(hariBukaReports)
+        ? normalizeRemoteHariBukaReports(
+            hariBukaReports as unknown as Record<string, unknown>[]
+          )
         : fallbackState.hariBukaReports,
     kunjunganRumahReports:
       kunjunganRumahReports.length > 0
-        ? kunjunganRumahReports
+        ? normalizeRemoteKunjunganReports(
+            kunjunganRumahReports as unknown as Record<string, unknown>[]
+          )
         : fallbackState.kunjunganRumahReports,
     phsRecords:
       phsRecords.length > 0
-        ? normalizeUpdatedAt(phsRecords)
+        ? normalizeRemotePhsRecords(
+            phsRecords as unknown as Record<string, unknown>[]
+          )
         : fallbackState.phsRecords,
     customFeatures:
       customFeatures.length > 0

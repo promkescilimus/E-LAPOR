@@ -63,6 +63,12 @@ export function AdminFirebaseSyncPanel({
     (sum, feat) => sum + feat.records.length,
     0
   );
+  const totalMasterOptions =
+    appState.masterOptions.topikPenyuluhan.length +
+    appState.masterOptions.sumberDana.length +
+    appState.masterOptions.tindakLanjut.length +
+    appState.masterOptions.desaList.length;
+  const totalAuditLogsToSync = Math.min(100, appState.auditLogs.length);
   const totalDocsEstimate =
     2 + // appSettings + publicConfig
     appState.posyandus.length +
@@ -110,7 +116,7 @@ export function AdminFirebaseSyncPanel({
             <span>Sinkronisasi Database Firebase Firestore</span>
           </div>
           <p className="mt-0.5 text-sm text-teal-900/80">
-            Unggah seluruh database Posyandu, Kader, Laporan, PHS, Program Promkes, dan Tampilan Awal ke proyek Firebase Anda.
+            Unggah seluruh database Posyandu, Kader, Data Master, Akun, Laporan, PHS, Program Promkes, Menu, Log Audit, dan Tampilan Awal ke proyek Firebase Anda.
           </p>
         </div>
         <div className="shrink-0 text-left sm:text-right">
@@ -280,6 +286,30 @@ export function AdminFirebaseSyncPanel({
             <p className="text-xs font-medium text-slate-500">PHS &amp; Program</p>
             <p className="mt-0.5 text-xl font-bold text-slate-900 tabular-nums">
               {appState.phsRecords.length + totalFeatureRecords}
+            </p>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+            <p className="text-xs font-medium text-slate-500">Akun Aplikasi</p>
+            <p className="mt-0.5 text-xl font-bold text-slate-900 tabular-nums">
+              {appState.accounts.length}
+            </p>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+            <p className="text-xs font-medium text-slate-500">Opsi Data Master</p>
+            <p className="mt-0.5 text-xl font-bold text-slate-900 tabular-nums">
+              {totalMasterOptions}
+            </p>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+            <p className="text-xs font-medium text-slate-500">Menu &amp; Fitur</p>
+            <p className="mt-0.5 text-xl font-bold text-slate-900 tabular-nums">
+              {appState.builtinMenus.length + appState.customFeatures.length}
+            </p>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+            <p className="text-xs font-medium text-slate-500">Log Audit</p>
+            <p className="mt-0.5 text-xl font-bold text-slate-900 tabular-nums">
+              {totalAuditLogsToSync}
             </p>
           </div>
         </div>

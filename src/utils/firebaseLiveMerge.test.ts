@@ -5,7 +5,9 @@ import type { AppState, HariBukaReport } from '../types/posyandu';
 import {
   mergeRemoteDraftsIntoState,
   mergeRemoteHariBukaIntoState,
+  mergeRemoteKunjunganIntoState,
   mergeRemotePhsIntoState,
+  normalizeRemoteKunjunganReports,
 } from './firebaseLiveMerge';
 
 function cloneState(state: AppState): AppState {
@@ -131,3 +133,70 @@ test('mergeRemotePhsIntoState merges newer remote PHS record without dropping lo
   assert.equal(result.addedCount, 1);
   assert.equal(result.state.phsRecords.length, localCount + 1);
 });
+
+test('normalizeRemoteKunjunganReports strips raw Firestore Timestamp updatedAt and merge sorts safely', () => {
+  const firestoreTimestamp = {
+    seconds: 1766307600,
+    nanoseconds: 0,
+    toDate: () => new Date('2025-12-21T09:00:00.000Z'),
+  };
+
+  const normalized = normalizeRemoteKunjunganReports([
+    {
+      id: 'kjg-ts-1',
+      posyanduId: 'pyd-1',
+      bulanKey: '2026-12',
+      tanggalKunjungan: '2026-12-21',
+      namaKeluarga: 'Keluarga Satu',
+      sasaran: 'ibu_hamil',
+      namaKader: 'Kader A',
+      temuanSingkat: 'Normal',
+      tindakLanjut: 'Edukasi',
+      status: 'Menunggu Verifikasi',
+      createdAt: '2026-12-21T08:00:00.000Z',
+      updatedAt: firestoreTimestamp,
+    },
+    {
+      id: 'kjg-ts-2',
+      posyanduId: 'pyd-1',
+      bulanKey: '2026-12',
+      tanggalKunjungan: '2026-12-22',
+      namaKeluarga: 'Keluarga Dua',
+      sasaran: 'balita',
+      namaKader: 'Kader B',
+      temuanSingkat: 'Perlu pantau',
+      tindakLanjut: 'Rujuk Puskesmas',
+      status: 'Menunggu Verifikasi',
+      createdAt: { seconds: 1766394000, nanoseconds: 0 },
+      updatedAt: { seconds: 1766394000, nanoseconds: 0 },
+    },
+  ]);
+
+  assert.equal('updatedAt' in normalized[0], false);
+  assert.equal('updatedAt' in normalized[1], false);
+  assert.equal(
+    normalized[1].createdAt,
+    new Date(1766394000 * 1000).toISOString()
+  );
+
+  const base = cloneState(INITIAL_SEED_STATE);
+  // Simulate a stale local kunjungan item carrying a serialized Timestamp updatedAt
+  const pollutedLocal = base.kunjunganRumahReports.map((item, idx) =>
+    idx === 0
+      ? ({
+          ...item,
+          updatedAt: { seconds: 1700000000, nanoseconds: 0 },
+        } as unknown as typeof item)
+      : item
+  );
+  const pollutedState: AppState = {
+    ...base,
+    kunjunganRumahReports: pollutedLocal,
+  };
+
+  const merged = mergeRemoteKunjunganIntoState(pollutedState, normalized);
+  assert.equal(merged.addedCount, 2);
+  assert.ok(merged.state.kunjunganRumahReports.length >= 2);
+  assert.equal(merged.state.kunjunganRumahReports[0].id, 'kjg-ts-1');
+});
+

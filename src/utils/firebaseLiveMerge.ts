@@ -9,27 +9,60 @@ import type {
 
 export type RemoteDraftDoc = HariBukaDraft & { id: string };
 
-function toIsoTimestamp(value: unknown): string {
-  if (typeof value === 'string' && value.trim().length > 0) {
-    return value;
+function toComparableIso(value: unknown): string {
+  if (typeof value === 'string') {
+    return value.trim();
   }
-  if (
-    value &&
-    typeof value === 'object' &&
-    'toDate' in value &&
-    typeof (value as { toDate: () => Date }).toDate === 'function'
-  ) {
-    try {
-      return (value as { toDate: () => Date }).toDate().toISOString();
-    } catch {
-      return new Date().toISOString();
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return value.toISOString();
+  }
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return new Date(value).toISOString();
+  }
+  if (value && typeof value === 'object') {
+    if (
+      'toDate' in value &&
+      typeof (value as { toDate: () => Date }).toDate === 'function'
+    ) {
+      try {
+        return (value as { toDate: () => Date }).toDate().toISOString();
+      } catch {
+        return '';
+      }
+    }
+    if (
+      'seconds' in value &&
+      typeof (value as { seconds: unknown }).seconds === 'number' &&
+      Number.isFinite((value as { seconds: number }).seconds)
+    ) {
+      const seconds = (value as { seconds: number }).seconds;
+      const nanos =
+        'nanoseconds' in value &&
+        typeof (value as { nanoseconds: unknown }).nanoseconds === 'number' &&
+        Number.isFinite((value as { nanoseconds: number }).nanoseconds)
+          ? (value as { nanoseconds: number }).nanoseconds
+          : 0;
+      return new Date(seconds * 1000 + Math.floor(nanos / 1e6)).toISOString();
     }
   }
-  return new Date().toISOString();
+  return '';
 }
 
-function getComparableTime(item: { updatedAt?: string; createdAt?: string; savedAt?: string }): string {
-  return item.updatedAt || item.savedAt || item.createdAt || '';
+function toIsoTimestamp(value: unknown): string {
+  return toComparableIso(value) || new Date().toISOString();
+}
+
+function getComparableTime(item: {
+  updatedAt?: unknown;
+  createdAt?: unknown;
+  savedAt?: unknown;
+}): string {
+  return (
+    toComparableIso(item.updatedAt) ||
+    toComparableIso(item.savedAt) ||
+    toComparableIso(item.createdAt) ||
+    ''
+  );
 }
 
 function mergeListById<T extends { id: string; updatedAt?: string; createdAt?: string }>(
@@ -85,10 +118,14 @@ export function normalizeRemoteHariBukaReports(
 export function normalizeRemoteKunjunganReports(
   rawDocs: Record<string, unknown>[]
 ): KunjunganRumahReport[] {
-  return rawDocs.map((d) => ({
-    ...(d as unknown as KunjunganRumahReport),
-    createdAt: toIsoTimestamp(d.createdAt),
-  }));
+  return rawDocs.map((d) => {
+    const rest = { ...d };
+    delete rest.updatedAt;
+    return {
+      ...(rest as unknown as KunjunganRumahReport),
+      createdAt: toIsoTimestamp(d.createdAt ?? d.updatedAt),
+    };
+  });
 }
 
 export function normalizeRemotePhsRecords(
@@ -119,32 +156,36 @@ export function normalizeRemoteDrafts(
       (d) =>
         typeof d.posyanduId === 'string' && d.posyanduId.trim().length > 0
     )
-    .map((d) => ({
-      ...(d as unknown as RemoteDraftDoc),
-      id: typeof d.id === 'string' ? d.id : `draft-${String(d.posyanduId)}`,
-      posyanduId: String(d.posyanduId),
-      step:
-        d.step === 1 || d.step === 2 || d.step === 3 || d.step === 4
-          ? d.step
-          : 1,
-      melayaniSemuaUsia:
-        typeof d.melayaniSemuaUsia === 'boolean' ? d.melayaniSemuaUsia : null,
-      statusPmt:
-        d.statusPmt === 'sesuai_standar' ||
-        d.statusPmt === 'belum_standar' ||
-        d.statusPmt === 'tidak_ada'
-          ? d.statusPmt
-          : null,
-      topikPenyuluhan: Array.isArray(d.topikPenyuluhan)
-        ? (d.topikPenyuluhan as string[])
-        : [],
-      sumberDana: Array.isArray(d.sumberDana)
-        ? (d.sumberDana as string[])
-        : [],
-      catatanKendala:
-        typeof d.catatanKendala === 'string' ? d.catatanKendala : '',
-      savedAt: toIsoTimestamp(d.savedAt ?? d.updatedAt),
-    }));
+    .map((d) => {
+      const rest = { ...d };
+      delete rest.updatedAt;
+      return {
+        ...(rest as unknown as RemoteDraftDoc),
+        id: typeof d.id === 'string' ? d.id : `draft-${String(d.posyanduId)}`,
+        posyanduId: String(d.posyanduId),
+        step:
+          d.step === 1 || d.step === 2 || d.step === 3 || d.step === 4
+            ? d.step
+            : 1,
+        melayaniSemuaUsia:
+          typeof d.melayaniSemuaUsia === 'boolean' ? d.melayaniSemuaUsia : null,
+        statusPmt:
+          d.statusPmt === 'sesuai_standar' ||
+          d.statusPmt === 'belum_standar' ||
+          d.statusPmt === 'tidak_ada'
+            ? d.statusPmt
+            : null,
+        topikPenyuluhan: Array.isArray(d.topikPenyuluhan)
+          ? (d.topikPenyuluhan as string[])
+          : [],
+        sumberDana: Array.isArray(d.sumberDana)
+          ? (d.sumberDana as string[])
+          : [],
+        catatanKendala:
+          typeof d.catatanKendala === 'string' ? d.catatanKendala : '',
+        savedAt: toIsoTimestamp(d.savedAt ?? d.updatedAt),
+      };
+    });
 }
 
 export function mergeRemoteHariBukaIntoState(
